@@ -1,19 +1,14 @@
+import { Avatar, Mascot } from '../components/Layout.jsx';
+import { t } from '../i18n/index.js';
+
 const ORBS = [
   { e: '🦠', l: '6%', t: '9%', s: 1.1, d: '0s' },
   { e: '💊', l: '78%', t: '7%', s: 1, d: '1.2s' },
-  { e: '🧼', l: '78%', t: '62%', s: .9, d: '.6s' },
-  { e: '💉', l: '8%', t: '64%', s: .9, d: '2s' },
-  { e: '🩺', l: '62%', t: '74%', s: .8, d: '1.6s' },
-  { e: '🛡️', l: '24%', t: '75%', s: .8, d: '.9s' }
+  { e: '🧼', l: '80%', t: '40%', s: 0.9, d: '.6s' },
+  { e: '💉', l: '4%', t: '40%', s: 0.9, d: '2s' }
 ];
 
-const FEATURES = [
-  { i: '🧠', t: '200 AMR questions' },
-  { i: '👨‍👩‍👧‍👦', t: '1–4 players' },
-  { i: '📴', t: 'Works offline' }
-];
-
-export default function GameHome({ saved, onPlay, onResume, onDiscard }) {
+export default function GameHome({ saved, onPlay, onQuick, onResume, onDiscard, daily, dailyDone, onDaily, cardsCount, cardsTotal, onCards, onSettings }) {
   return (
     <div className="screen home">
       <div className="aurora" aria-hidden="true"><span /><span /><span /></div>
@@ -26,6 +21,11 @@ export default function GameHome({ saved, onPlay, onResume, onDiscard }) {
         <span key={o.e} className="orb" style={{ left: o.l, top: o.t, animationDelay: o.d, '--sc': o.s }} aria-hidden="true">{o.e}</span>
       ))}
 
+      <div className="home-nav">
+        <button className="nav-pill" onClick={onCards}>🃏 {t('nav_cards')} <b>{t('cards_count', { n: cardsCount, total: cardsTotal })}</b></button>
+        <button className="round-btn" onClick={onSettings} aria-label={t('nav_settings')}>⚙️</button>
+      </div>
+
       <div className="home-hero">
         <div className="emblem" aria-hidden="true">
           <div className="emblem-ring" />
@@ -34,38 +34,56 @@ export default function GameHome({ saved, onPlay, onResume, onDiscard }) {
             <span className="emblem-ladder">🪜</span>
             <span className="emblem-dice">🎲</span>
           </div>
+          <span className="emblem-mascot"><Mascot kind="good" size={54} /></span>
         </div>
-        <p className="brand-kicker">AMRSENSE</p>
-        <h1 className="brand-title">Awareness Game</h1>
-        <p className="brand-sub">Snake &amp; Ladder · Play, Learn &amp; Stop AMR</p>
+        <p className="brand-kicker">{t('home_kicker')}</p>
+        <h1 className="brand-title">{t('home_title')}</h1>
+        <p className="brand-sub">{t('home_sub')}</p>
         <div className="feature-row">
-          {FEATURES.map((f, i) => (
-            <span key={f.t} className="feature" style={{ animationDelay: `${0.5 + i * 0.12}s` }}>
-              <b>{f.i}</b>{f.t}
-            </span>
+          {[['🧠', 'feat_q'], ['👨‍👩‍👧‍👦', 'feat_p'], ['📴', 'feat_off']].map(([i, k], n) => (
+            <span key={k} className="feature" style={{ animationDelay: `${0.5 + n * 0.12}s` }}><b>{i}</b>{t(k)}</span>
           ))}
         </div>
       </div>
 
       <div className="home-actions">
+        <button className={`daily-card ${dailyDone ? 'done' : ''}`} onClick={onDaily} disabled={dailyDone}>
+          <span className="daily-flame">{daily.streak > 0 ? '🔥' : '✨'}</span>
+          <span className="daily-text">
+            <strong>{t('daily_title')}</strong>
+            <small>{dailyDone ? t('daily_done') : daily.streak > 0 ? t('streak', { n: daily.streak }) : t('streak_none')}{daily.best > 1 ? ` · ${t('streak_best', { n: daily.best })}` : ''}</small>
+          </span>
+          {!dailyDone && <span className="daily-go">{t('daily_go')} ›</span>}
+        </button>
+
         {saved && (
           <div className="resume-card">
             <div className="resume-avatars">
-              {saved.players.map((p) => <span key={p.id}>{p.avatar}</span>)}
+              {saved.players.map((p) => <Avatar key={p.id} id={p.avatar} color={p.color} size={36} />)}
             </div>
             <div>
-              <strong>Game in progress</strong>
-              <small>{saved.players.length} players · {saved.players[saved.turn]?.name}'s turn</small>
+              <strong>{t('resume_title')}</strong>
+              <small>{t('resume_info', { n: saved.players.length, name: saved.players[saved.turn]?.name })}</small>
             </div>
-            <button className="btn primary" onClick={onResume}>▶ Resume game</button>
-            <button className="link" onClick={onDiscard}>Discard saved game</button>
+            <button className="btn primary" onClick={onResume}>{t('resume_btn')}</button>
+            <button className="link" onClick={onDiscard}>{t('resume_discard')}</button>
           </div>
         )}
         <button className="btn primary big play-btn" onClick={onPlay}>
-          <span className="shine" aria-hidden="true" />
-          {saved ? '✨ Start a new game' : '▶  Play now'}
+          {saved ? t('new_game') : t('play_now')}
         </button>
-        <p className="small-note">You choose the players, avatars and colours</p>
+        <div className="quick">
+          <small className="quick-title">{t('quick_title')}</small>
+          <div className="two-btn">
+            <button className="btn ghost-btn quick-btn" onClick={() => onQuick('2p')}>
+              <Avatar id="girl" color="red" size={30} /><Avatar id="boy" color="blue" size={30} className="overlap" /> {t('quick_2p')}
+            </button>
+            <button className="btn ghost-btn quick-btn" onClick={() => onQuick('bot')}>
+              <Avatar id="child" color="orange" size={30} /><Avatar id="robot" color="teal" size={30} className="overlap" /> {t('quick_bot')}
+            </button>
+          </div>
+        </div>
+        <p className="small-note">{t('play_note')}</p>
       </div>
     </div>
   );

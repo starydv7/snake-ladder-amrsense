@@ -22,7 +22,7 @@ function playOut(state, rng) {
     } else {
       if (state.pending.kind === 'quiz' && !state.pending.answered) {
         assert.equal(ackEvent(state), state, 'cannot skip an unanswered quiz');
-        state = answerQuiz(state, botChoice(state, rng));
+        state = answerQuiz(state, botChoice(state, rng), rng);
         assert.equal(answerQuiz(state, 0), state, 'cannot answer twice (no duplicate points)');
       }
       state = ackEvent(state);
@@ -39,8 +39,11 @@ assert.ok(QUESTIONS.length >= 200, 'need 200+ questions, have ' + QUESTIONS.leng
 assert.equal(new Set(QUESTIONS.map((q) => q.en.q)).size, QUESTIONS.length, 'duplicate question text');
 for (const q of QUESTIONS) { assert.equal(q.en.options.length, 4, q.id); assert.equal(new Set(q.en.options).size, 4, 'duplicate option ' + q.id); assert.ok(q.en.explanation, q.id); }
 for (const d of [1, 2, 3]) assert.ok(QUESTIONS.filter((q) => q.difficulty === d).length >= 30, 'difficulty ' + d);
-for (const [f, s] of Object.entries(SNAKES)) assert.ok(s.title && s.fact && s.label, 'snake text ' + f);
-assert.equal(new Set(Object.values(SNAKES).map((s) => s.label)).size, Object.keys(SNAKES).length, 'each snake has its own message');
+for (const lang of ['en', 'hi', 'kn']) {
+  for (const [f, s] of Object.entries({ ...SNAKES, ...LADDERS })) { const x = s.text[lang]; assert.ok(x && x.title && x.fact && x.label, 'board text ' + lang + ' ' + f); }
+  assert.equal(new Set(Object.values(SNAKES).map((s) => s.text[lang].label)).size, Object.keys(SNAKES).length, 'each snake has its own message ' + lang);
+  for (const q of QUESTIONS) { const x = q[lang]; assert.ok(x && x.q && x.explanation, 'question ' + lang + ' ' + q.id); assert.equal(new Set(x.options).size, 4, 'options ' + lang + ' ' + q.id); }
+}
 
 // 2. full games for 2/3/4 players, every rule combination
 let games = 0;
@@ -147,6 +150,58 @@ const base = (rule = 'exact_100') => createGame({ mode: 'local', settings: { ...
     g = answerQuiz(g, correctIndex(g.pending, q));
     assert.equal(g.players[0].points, L.quizPoints);
   }
+}
+
+{ // Vaccine Shield blocks one snake, then is used up
+  let g = base(); g.players[0].position = 24; g.players[0].shield = true;
+  g = roll(g, Math.random, 6); // lands on snake 30
+  assert.equal(g.players[0].position, 30); assert.equal(g.pending.kind, 'shielded');
+  assert.equal(g.players[0].shield, false); assert.equal(g.players[0].shieldsUsed, 1); assert.equal(g.players[0].snakes, 0);
+  g = ackEvent(g); assert.equal(g.turn, 1);
+}
+{ // right answer -> reward card. 'extra' keeps the turn; 'shield' is stored; wrong answer costs nothing
+  const quizAt = () => { let g = createGame({ mode: 'local', settings: { ...DEFAULT_SETTINGS, questionFrequency: 'learning' }, players: mk(2) }); g.players[0].position = 2; return roll(g, Math.random, 3); };
+  let g = quizAt(); assert.equal(g.pending.kind, 'quiz');
+  let q = getQuestion(g.pending.questionId);
+  g = answerQuiz(g, correctIndex(g.pending, q), () => 0.1);
+  assert.equal(g.pending.answered.reward, 'extra');
+  g = ackEvent(g); assert.equal(g.turn, 0, 'extra roll keeps the turn');
+  g = roll(g, Math.random, 1); assert.equal(g.turn, 1, 'extra roll is used once');
+
+  g = quizAt(); q = getQuestion(g.pending.questionId);
+  g = answerQuiz(g, correctIndex(g.pending, q), () => 0.9);
+  assert.equal(g.pending.answered.reward, 'shield'); assert.equal(g.players[0].shield, true);
+  g = ackEvent(g); assert.equal(g.turn, 1);
+
+  g = quizAt(); q = getQuestion(g.pending.questionId);
+  const wrong = [0, 1, 2, 3].find((i) => i !== correctIndex(g.pending, q));
+  g = answerQuiz(g, wrong);
+  assert.equal(g.pending.answered.reward, null); assert.equal(g.players[0].points, 0); assert.equal(g.players[0].position, 5, 'no penalty');
+}
+{ // easy computer: when far ahead of every human it keeps the lower of two rolls
+  const mkBot = (botPos, humPos) => { const g = createGame({ mode: 'single', settings: { ...DEFAULT_SETTINGS, botLevel: 'easy' }, players: [{ name: 'A', avatar: 'girl', color: 'red' }, { name: 'C', avatar: 'robot', color: 'blue', isBot: true }] }); g.players[0].position = humPos; g.players[1].position = botPos; g.turn = 1; return g; };
+  const seq = (...v) => { let i = 0; return () => v[i++ % v.length]; };
+  assert.equal(roll(mkBot(52, 10), seq(0.99, 0.0)).lastMove.dice, 1, 'far ahead -> lower roll');
+  assert.equal(roll(mkBot(15, 10), seq(0.99, 0.0)).lastMove.dice, 6, 'not far ahead -> normal roll');
+}
+{ // translations: every UI key exists in Hindi and Kannada; every t('key') used in the code exists
+  const { DICTS } = await import('../src/i18n/index.js');
+  const { AVATAR_IDS } = await import('../src/art/avatars.js');
+  const fs = await import('node:fs');
+  const path = await import('node:path');
+  const en = Object.keys(DICTS.en);
+  for (const l of ['hi', 'kn']) { const miss = en.filter((k) => !(k in DICTS[l])); assert.deepEqual(miss, [], 'missing ' + l + ' keys'); }
+  const files = [];
+  const walk = (d) => fs.readdirSync(d, { withFileTypes: true }).forEach((e) => (e.isDirectory() ? walk(path.join(d, e.name)) : /\.(jsx?|mjs)$/.test(e.name) && files.push(path.join(d, e.name))));
+  walk('src');
+  const used = new Set();
+  for (const f of files.filter((x) => !x.includes('i18n'))) for (const m of fs.readFileSync(f, 'utf8').matchAll(/\bt\('([a-z0-9_]+)'/g)) used.add(m[1]);
+  const unknown = [...used].filter((k) => !(k in DICTS.en));
+  assert.deepEqual(unknown, [], 'keys used but not defined');
+  const dyn = [...AVATAR_IDS.filter((a) => a !== 'drdhaal' && a !== 'superbug').map((a) => 'av_' + a), ...['red', 'blue', 'yellow', 'green', 'purple', 'orange', 'pink', 'teal'].map((c) => 'col_' + c),
+    ...[1, 2, 3, 4].flatMap((n) => ['lv' + n + '_name', 'lv' + n + '_tag']), ...['classic', 'gold', 'emerald', 'royal'].map((d) => 'dice_' + d), ...['classic', 'festival', 'night', 'royal'].map((b) => 'board_' + b),
+    ...['champion', 'ladder', 'survivor', 'shield', 'learner', 'master', 'perfect'].map((a) => 'ach_' + a)];
+  assert.deepEqual(dyn.filter((k) => !(k in DICTS.en)), [], 'dynamic keys');
 }
 
 console.log(`OK: ${games} full games + rule checks passed`);

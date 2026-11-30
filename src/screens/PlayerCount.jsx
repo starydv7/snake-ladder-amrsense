@@ -1,24 +1,26 @@
 import { Screen } from '../components/Layout.jsx';
+import { t } from '../i18n/index.js';
 
 const OPTIONS = [
-  { n: 1, icon: '🤖', title: 'Me vs Computer', text: 'One player + computer' },
-  { n: 2, icon: '👫', title: '2 Players', text: 'You and a friend' },
-  { n: 3, icon: '👨‍👩‍👦', title: '3 Players', text: 'Three-way challenge' },
-  { n: 4, icon: '👨‍👩‍👧‍👦', title: '4 Players', text: 'Full group game' }
+  { n: 1, icon: '🤖', k: 'c1' },
+  { n: 2, icon: '👫', k: 'c2' },
+  { n: 3, icon: '👨‍👩‍👦', k: 'c3' },
+  { n: 4, icon: '👨‍👩‍👧‍👦', k: 'c4' }
 ];
 
 export default function PlayerCount({ mode, count, onSelect, onBack, onNext }) {
-  const options = mode === 'local' ? OPTIONS.filter((o) => o.n > 1) : OPTIONS;
-  const modeLabel = { local: 'Friends & Family – same phone', challenge: 'AMR Learning Challenge' }[mode];
+  const camp = mode === 'camp';
+  const options = mode === 'local' || camp ? OPTIONS.filter((o) => o.n > 1) : OPTIONS;
+  const modeLabel = { local: t('count_sub_local'), challenge: t('count_sub_ch'), camp: t('count_sub_camp') }[mode];
   return (
     <Screen
-      title="Who is playing?"
+      title={t('count_title')}
       subtitle={modeLabel}
       step="2/4"
       onBack={onBack}
       footer={
         <button className="btn primary big" disabled={!count} onClick={onNext}>
-          {count ? 'Continue to player setup' : 'Choose number of players'}
+          {count ? t('count_next') : t('count_choose')}
         </button>
       }
     >
@@ -31,14 +33,14 @@ export default function PlayerCount({ mode, count, onSelect, onBack, onNext }) {
             onClick={() => onSelect(o.n)}
             aria-pressed={count === o.n}
           >
-            <span className="tile-icon">{o.icon}</span>
-            <strong>{o.title}</strong>
-            <small>{o.text}</small>
+            <span className="tile-icon">{camp ? '🏫' : o.icon}</span>
+            <strong>{camp ? t(`t${o.n}_t`) : t(`${o.k}_t`)}</strong>
+            <small>{camp ? t('team_x') : t(`${o.k}_x`)}</small>
           </button>
         ))}
       </div>
       <p className="note">
-        {count ? `${count === 1 ? 'You will play against the computer.' : `${count} players will share this phone.`} Each player chooses an avatar and colour next.` : 'Nothing is selected yet. Tap a card.'}
+        {count ? `${count === 1 ? t('count_note_bot') : t('count_note_n', { n: count })} ${t('count_note_more')}` : t('count_none')}
       </p>
     </Screen>
   );

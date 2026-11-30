@@ -1,19 +1,17 @@
-import { Screen } from '../components/Layout.jsx';
-import { AVATAR_GROUPS, BOT_AVATARS, COLORS, COLOR_KEYS, defaultName } from '../theme.js';
+import { Screen, Avatar } from '../components/Layout.jsx';
+import { AVATAR_GROUPS, BOT_AVATARS, COLORS, COLOR_KEYS } from '../theme.js';
+import { REWARD_AVATARS, unlockLevel } from '../data/rewards.js';
+import { t } from '../i18n/index.js';
 
 function Token({ color, avatar }) {
   if (!avatar) return <span className="token-preview empty">?</span>;
-  return (
-    <span className="token-preview pop-in" key={`${avatar}${color}`} style={{ background: color ? COLORS[color].hex : '#cfd8d4' }}>
-      {avatar}
-    </span>
-  );
+  return <Avatar key={`${avatar}${color}`} id={avatar} color={color || 'teal'} size={50} className="token-preview pop-in" />;
 }
 
 function ColorPicker({ value, taken, onPick }) {
   return (
     <div className="reveal">
-      <div className="label">Step 2 · Choose token colour</div>
+      <div className="label">{t('step2')}</div>
       <div className="chips">
         {COLOR_KEYS.map((c) => {
           const isTaken = taken.includes(c);
@@ -24,43 +22,42 @@ function ColorPicker({ value, taken, onPick }) {
               className={`swatch ${value === c ? 'on' : ''}`}
               style={{ background: COLORS[c].hex }}
               onClick={() => onPick(c)}
-              aria-label={`${COLORS[c].name}${isTaken ? ' (taken by another player)' : ''}`}
-              title={COLORS[c].name}
+              aria-label={`${t(`col_${c}`)}${isTaken ? ` (${t('taken')})` : ''}`}
+              title={t(`col_${c}`)}
             >
               {isTaken ? '✕' : value === c ? '✔' : ''}
             </button>
           );
         })}
       </div>
-      {value ? (
-        <small className="hint">Colour: {COLORS[value].name}</small>
-      ) : (
-        <small className="hint">Colours marked ✕ are taken by another player.</small>
-      )}
+      <small className="hint">{value ? t('colour_is', { c: t(`col_${value}`) }) : t('colour_taken')}</small>
     </div>
   );
 }
 
-function AvatarPicker({ groups, value, taken, onPick }) {
+function AvatarPicker({ groups, value, taken, onPick, completed }) {
   return (
     <div>
-      <div className="label">Step 1 · Choose avatar</div>
+      <div className="label">{t('step1')}</div>
       {groups.map((g) => (
         <div key={g.id} className="avatar-group">
-          {g.label && <small className="group-label">{g.label}</small>}
+          {g.id !== 'bots' && <small className="group-label">{t(`grp_${g.id}`)}</small>}
           <div className="chips">
-            {g.items.map((a) => {
-              const isTaken = a.e !== value && taken.includes(a.e);
+            {g.items.map((id) => {
+              const need = g.id === 'rewards' ? unlockLevel('avatar', id) : 0;
+              const locked = need > completed;
+              const isTaken = id !== value && taken.includes(id);
               return (
                 <button
-                  key={a.e}
-                  disabled={isTaken}
-                  className={`avatar-btn ${value === a.e ? 'on' : ''}`}
-                  onClick={() => onPick(a.e)}
-                  aria-label={`${a.n}${isTaken ? ' (taken)' : ''}`}
-                  title={a.n}
+                  key={id}
+                  disabled={isTaken || locked}
+                  className={`avatar-btn ${value === id ? 'on' : ''} ${locked ? 'locked' : ''}`}
+                  onClick={() => onPick(id)}
+                  aria-label={`${t(`av_${id}`)}${isTaken ? ` (${t('taken')})` : ''}${locked ? ` (${t('unlock_at', { n: need })})` : ''}`}
+                  title={locked ? t('unlock_at', { n: need }) : t(`av_${id}`)}
                 >
-                  {a.e}
+                  <Avatar id={id} size={40} />
+                  {locked && <span className="lock">🔒</span>}
                 </button>
               );
             })}
@@ -71,11 +68,13 @@ function AvatarPicker({ groups, value, taken, onPick }) {
   );
 }
 
-export default function PlayerSetup({ players, count, bot, onChange, onBotChange, onBack, onNext }) {
+export default function PlayerSetup({ players, count, bot, mode, completed, onChange, onBotChange, onBack, onNext }) {
   const active = players.slice(0, count);
   const hasBot = count === 1;
   const allColors = [...active.map((p) => p.color), hasBot ? bot.color : null].filter(Boolean);
   const allAvatars = [...active.map((p) => p.avatar), hasBot ? bot.avatar : null].filter(Boolean);
+  const groups = [...AVATAR_GROUPS, { id: 'rewards', items: REWARD_AVATARS }];
+  const nameKey = mode === 'camp' ? 'team_n' : 'player_n';
 
   const update = (i, patch) => onChange(players.map((p, idx) => (idx === i ? { ...p, ...patch } : p)));
 
@@ -85,13 +84,13 @@ export default function PlayerSetup({ players, count, bot, onChange, onBotChange
 
   return (
     <Screen
-      title="Create your players"
-      subtitle="Every player picks an avatar, then a colour"
+      title={t('setup_title')}
+      subtitle={t('setup_sub')}
       step="3/4"
       onBack={onBack}
       footer={
         <button className="btn primary big" disabled={!allReady} onClick={onNext}>
-          {allReady ? 'Continue to settings' : `${ready} of ${total} ready · pick avatar & colour`}
+          {allReady ? t('setup_next') : t('setup_ready', { ready, total })}
         </button>
       }
     >
@@ -105,26 +104,17 @@ export default function PlayerSetup({ players, count, bot, onChange, onBotChange
                 className="text-input"
                 value={p.name}
                 maxLength={15}
-                placeholder={`${defaultName(i)} (name optional)`}
+                placeholder={t('name_ph', { name: t(nameKey, { n: i + 1 }) })}
                 onChange={(e) => update(i, { name: e.target.value })}
-                aria-label={`Player ${i + 1} name`}
+                aria-label={t(nameKey, { n: i + 1 })}
               />
-              <span className={`ready-chip ${done ? 'ok' : ''}`}>{done ? '✔ Ready' : `P${i + 1}`}</span>
+              <span className={`ready-chip ${done ? 'ok' : ''}`}>{done ? t('ready_ok') : `P${i + 1}`}</span>
             </div>
 
-            <AvatarPicker
-              groups={AVATAR_GROUPS}
-              value={p.avatar}
-              taken={allAvatars}
-              onPick={(a) => update(i, { avatar: a })}
-            />
+            <AvatarPicker groups={groups} value={p.avatar} taken={allAvatars} completed={completed} onPick={(a) => update(i, { avatar: a })} />
 
             {p.avatar && (
-              <ColorPicker
-                value={p.color}
-                taken={allColors.filter((c) => c !== p.color)}
-                onPick={(c) => update(i, { color: c })}
-              />
+              <ColorPicker value={p.color} taken={allColors.filter((c) => c !== p.color)} onPick={(c) => update(i, { color: c })} />
             )}
           </section>
         );
@@ -135,23 +125,14 @@ export default function PlayerSetup({ players, count, bot, onChange, onBotChange
           <div className="player-head">
             <Token color={bot.color} avatar={bot.avatar} />
             <div className="bot-title">
-              <strong>Computer opponent</strong>
-              <small>You choose its look too</small>
+              <strong>{t('bot_title')}</strong>
+              <small>{t('bot_sub')}</small>
             </div>
-            <span className={`ready-chip ${bot.avatar && bot.color ? 'ok' : ''}`}>{bot.avatar && bot.color ? '✔ Ready' : 'CPU'}</span>
+            <span className={`ready-chip ${bot.avatar && bot.color ? 'ok' : ''}`}>{bot.avatar && bot.color ? t('ready_ok') : 'CPU'}</span>
           </div>
-          <AvatarPicker
-            groups={[{ id: 'bots', label: '', items: BOT_AVATARS }]}
-            value={bot.avatar}
-            taken={allAvatars}
-            onPick={(a) => onBotChange({ ...bot, avatar: a })}
-          />
+          <AvatarPicker groups={[{ id: 'bots', items: BOT_AVATARS }]} value={bot.avatar} taken={allAvatars} completed={completed} onPick={(a) => onBotChange({ ...bot, avatar: a })} />
           {bot.avatar && (
-            <ColorPicker
-              value={bot.color}
-              taken={allColors.filter((c) => c !== bot.color)}
-              onPick={(c) => onBotChange({ ...bot, color: c })}
-            />
+            <ColorPicker value={bot.color} taken={allColors.filter((c) => c !== bot.color)} onPick={(c) => onBotChange({ ...bot, color: c })} />
           )}
         </section>
       )}

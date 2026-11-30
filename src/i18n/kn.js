@@ -1,0 +1,108 @@
+// Kannada UI text. Draft translation: have a native speaker review before release.
+export default {
+  back: 'ಹಿಂದೆ', step: 'ಹಂತ {cur}/{total}', continue: 'ಮುಂದುವರಿಸಿ', loading: 'ಲೋಡ್ ಆಗುತ್ತಿದೆ…', close: 'ಮುಚ್ಚಿ', listen: '🔊 ಕೇಳಿ',
+  locked: 'ಲಾಕ್', start: 'ಆರಂಭ',
+
+  lang_title: 'ನಿಮ್ಮ ಭಾಷೆ ಆರಿಸಿ', lang_sub: 'ನಂತರ ಸೆಟ್ಟಿಂಗ್ಸ್‌ನಲ್ಲಿ ಬದಲಿಸಬಹುದು',
+
+  home_kicker: 'AMRSENSE', home_title: 'ಜಾಗೃತಿ ಆಟ', home_sub: 'ಹಾವು-ಏಣಿ · ಆಡಿ, ಕಲಿಯಿರಿ, AMR ತಡೆಯಿರಿ',
+  feat_q: '200 AMR ಪ್ರಶ್ನೆಗಳು', feat_p: '1–4 ಆಟಗಾರರು', feat_off: 'ಇಂಟರ್ನೆಟ್ ಇಲ್ಲದೆ ಆಡಬಹುದು',
+  resume_title: 'ಆಟ ನಡೆಯುತ್ತಿದೆ', resume_info: '{n} ಆಟಗಾರರು · {name} ಅವರ ಸರದಿ', resume_btn: '▶ ಆಟ ಮುಂದುವರಿಸಿ', resume_discard: 'ಉಳಿಸಿದ ಆಟ ಅಳಿಸಿ',
+  play_now: '▶  ಈಗ ಆಡಿ', new_game: '✨ ಹೊಸ ಆಟ ಆರಂಭಿಸಿ', play_note: 'ಆಟಗಾರರು, ಅವತಾರ ಮತ್ತು ಬಣ್ಣ ನೀವೇ ಆರಿಸಿ',
+  quick_title: '⚡ ತ್ವರಿತ ಆಟ · ಒಂದು ಟ್ಯಾಪ್', quick_2p: '2 ಆಟಗಾರರು', quick_bot: 'ಕಂಪ್ಯೂಟರ್ ಜೊತೆ',
+  daily_title: 'ಇಂದಿನ AMR ಪ್ರಶ್ನೆ', daily_done: 'ಇಂದಿನದು ಮುಗಿದಿದೆ. ನಾಳೆ ಮತ್ತೆ ಬನ್ನಿ!', daily_go: 'ಉತ್ತರಿಸಿ',
+  streak: '🔥 ಸತತ {n} ದಿನ', streak_none: '🔥 ನಿಮ್ಮ ಸರಣಿ ಆರಂಭಿಸಿ', streak_best: 'ಅತ್ಯುತ್ತಮ {n}',
+  nav_cards: 'AMR ಕಾರ್ಡ್‌ಗಳು', nav_settings: 'ಸೆಟ್ಟಿಂಗ್ಸ್', cards_count: '{n}/{total}',
+  daily_correct: 'ಸರಿ! 🔥 ಸತತ {n} ದಿನ', daily_wrong: 'ಸರಿಯಲ್ಲ, ಆದರೆ ನಿಮ್ಮ ಸರಣಿ ಮುಂದುವರಿಯುತ್ತದೆ! 🔥 {n}',
+
+  quiz_cpu: 'ಕಂಪ್ಯೂಟರ್ ಯೋಚಿಸುತ್ತಿದೆ…', quiz_correct: 'ಸರಿ! +{points} ಅಂಕ', quiz_wrong: 'ಸರಿಯಲ್ಲ. ದಂಡವಿಲ್ಲ, ಕಲಿಯುತ್ತಿರಿ!',
+  reward_extra: '🎲 ಬಹುಮಾನ ಕಾರ್ಡ್: ಇನ್ನೊಂದು ಸರದಿ!', reward_shield: '🛡️ ಬಹುಮಾನ ಕಾರ್ಡ್: ಲಸಿಕೆ ಗುರಾಣಿ! ಮುಂದಿನ ಸೂಪರ್‌ಬಗ್ ಕಡಿತದಿಂದ ರಕ್ಷಿಸುತ್ತದೆ.',
+
+  snake_chip: 'ಸೂಪರ್‌ಬಗ್ ಕಡಿತ · {from} → {to}', snake_btn: 'ಅರ್ಥವಾಯಿತು', lesson: 'AMR ಪಾಠ',
+  ladder_chip: 'ಒಳ್ಳೆಯ ಅಭ್ಯಾಸ · {from} → {to}', ladder_lesson: 'AMR ಪಾಠ · +{points} ಅಂಕ', ladder_btn: 'ಅದ್ಭುತ',
+  shield_chip: 'ಲಸಿಕೆ ಗುರಾಣಿ', shield_title: 'ಗುರಾಣಿ ರಕ್ಷಿಸಿತು!', shield_text: '{name} ಅವರ ಲಸಿಕೆ ಗುರಾಣಿ ಚೌಕ {from} ರಲ್ಲಿ ಸೂಪರ್‌ಬಗ್ ತಡೆಯಿತು. ಕೆಳಗೆ ಜಾರಲಿಲ್ಲ!', shield_btn: 'ಸೂಪರ್!',
+  finish_title: '{name} 100 ತಲುಪಿದರು!', finish_text: '{rank}ನೇ ಸ್ಥಾನದಲ್ಲಿ ಮುಗಿಸಿದರು. ಬೋನಸ್ +{bonus} ಅಂಕ.',
+
+  st_turn: '{name} ಅವರ ಸರದಿ', st_rolling: '{name} ದಾಳ ಉರುಳಿಸುತ್ತಿದ್ದಾರೆ…', st_rolled: '{name} ಅವರಿಗೆ {n} ಬಂತು', st_cpu: 'ಕಂಪ್ಯೂಟರ್ ಆಡುತ್ತಿದೆ…', st_tap: '{name}, ದಾಳದ ಮೇಲೆ ಟ್ಯಾಪ್ ಮಾಡಿ!',
+  dice_tap: 'ಟ್ಯಾಪ್ · {s} ಸೆ', dice_rolling: 'ಉರುಳುತ್ತಿದೆ…', dice_moving: 'ಚಲಿಸುತ್ತಿದೆ…', dice_cpu: 'ಕಂಪ್ಯೂಟರ್…', dice_paused: 'ನಿಲ್ಲಿಸಲಾಗಿದೆ', dice_wait: 'ಕಾಯಿರಿ',
+  toast_exact: '100 ತಲುಪಲು ಸರಿಯಾದ ಸಂಖ್ಯೆ ಬೇಕು', toast_timeout: '⏰ ಸಮಯ ಮುಗಿಯಿತು! {name} ಅವರ ಸರದಿ ಹೋಯಿತು', toast_extra: '🎲 {name} ಅವರಿಗೆ ಇನ್ನೊಂದು ಸರದಿ!',
+  fx_snake: '🐍 ಸೂಪರ್‌ಬಗ್ ಕಡಿತ!', fx_ladder: '🪜 ಮೇಲೆ ಏರಿ!', fx_shield: '🛡️ ತಡೆಯಲಾಯಿತು!',
+  roll_pop: '{name} ಅವರ ಸಂಖ್ಯೆ', sq: 'ಚೌಕ {n}', pts: '{n} ಅಂಕ', level_n: 'ಹಂತ {n}', shield_have: '🛡️',
+  paused_title: 'ಆಟ ನಿಲ್ಲಿಸಲಾಗಿದೆ', paused_text: 'ನಿಮ್ಮ ಆಟ ಉಳಿಸಲಾಗಿದೆ. ಸರದಿ ಟೈಮರ್ ನಿಂತಿದೆ.', resume: '▶ ಮುಂದುವರಿಸಿ',
+  sound_on: '🔊 ಶಬ್ದ ಆನ್', sound_off: '🔇 ಶಬ್ದ ಆಫ್', music_on: '🎵 ಸಂಗೀತ ಆನ್', music_off: '🎵 ಸಂಗೀತ ಆಫ್', save_exit: '💾 ಉಳಿಸಿ ಮತ್ತು ಹೊರಗೆ',
+  tut1_t: 'ದಾಳದ ಮೇಲೆ ಟ್ಯಾಪ್ ಮಾಡಿ', tut1_b: 'ನಿಮ್ಮ ಸರದಿಯಲ್ಲಿ ದಾಳದ ಮೇಲೆ ಟ್ಯಾಪ್ ಮಾಡಿ. ನಿಮಗೆ 15 ಸೆಕೆಂಡ್ ಇದೆ, ಇಲ್ಲದಿದ್ದರೆ ಸರದಿ ಮುಂದಿನವರಿಗೆ ಹೋಗುತ್ತದೆ.',
+  tut2_t: 'ನೀಲಿ ? ಚೌಕಗಳು', tut2_b: 'ನೀಲಿ ? ಮೇಲೆ ನಿಂತರೆ AMR ಪ್ರಶ್ನೆ ಬರುತ್ತದೆ. ಸರಿ ಉತ್ತರಕ್ಕೆ ಬಹುಮಾನ ಕಾರ್ಡ್: ಇನ್ನೊಂದು ಸರದಿ ಅಥವಾ ಲಸಿಕೆ ಗುರಾಣಿ.',
+  tut3_t: 'ಹಾವು ಮತ್ತು ಏಣಿ', tut3_b: 'ಹಾವುಗಳು ಕೆಳಗೆ ಎಳೆಯುವ ಸೂಪರ್‌ಬಗ್‌ಗಳು. ಏಣಿಗಳು ಮೇಲೆ ಏರಿಸುವ ಒಳ್ಳೆಯ ಅಭ್ಯಾಸಗಳು.',
+  tut_next: 'ಮುಂದೆ', tut_go: 'ಆಡೋಣ!',
+
+  mode_title: 'ನೀವು ಹೇಗೆ ಆಡಲು ಬಯಸುತ್ತೀರಿ?', mode_sub: 'ಒಂದು ಆಯ್ಕೆ ಟ್ಯಾಪ್ ಮಾಡಿ', mode_choose: 'ಆಡುವ ರೀತಿ ಆರಿಸಿ',
+  mode_single_t: 'ಕಂಪ್ಯೂಟರ್ ಜೊತೆ ಆಡಿ', mode_single_b: 'ಏಕಾಂಗಿ', mode_single_x: 'ನೀವು ಮತ್ತು ಕಂಪ್ಯೂಟರ್. ಅದು ಎಷ್ಟು ಬಲವಾಗಿರಬೇಕು ಎಂದು ನೀವೇ ಆರಿಸಿ.',
+  mode_local_t: 'ಸ್ನೇಹಿತರು ಮತ್ತು ಕುಟುಂಬದೊಂದಿಗೆ', mode_local_b: '2–4', mode_local_x: 'ಒಂದೇ ಫೋನ್‌ನಲ್ಲಿ ಸರದಿಯಂತೆ ಆಡಿ. 2, 3 ಅಥವಾ 4 ಆಟಗಾರರನ್ನು ಆರಿಸಿ.',
+  mode_ch_t: 'AMR ಕಲಿಕೆಯ ಸವಾಲು', mode_ch_b: 'ಕಲಿಯಿರಿ', mode_ch_x: 'ಹೆಚ್ಚು AMR ಪ್ರಶ್ನೆಗಳು. ಕಂಪ್ಯೂಟರ್ ಜೊತೆ ಅಥವಾ 4 ಆಟಗಾರರವರೆಗೆ.',
+  mode_camp_t: 'ತರಗತಿ / ಆರೋಗ್ಯ ಶಿಬಿರ', mode_camp_b: 'ತಂಡಗಳು', mode_camp_x: 'ಶಿಕ್ಷಕರು ಅಥವಾ ಆರೋಗ್ಯ ಕಾರ್ಯಕರ್ತರು 2–4 ತಂಡಗಳೊಂದಿಗೆ ಗುಂಪು ಆಟ ನಡೆಸಬಹುದು. ಸ್ಕೋರ್‌ಬೋರ್ಡ್ ಹಲವು ಆಟಗಳ ಅಂಕ ಇಡುತ್ತದೆ.',
+
+  count_title: 'ಯಾರು ಆಡುತ್ತಿದ್ದಾರೆ?', count_sub_local: 'ಸ್ನೇಹಿತರು ಮತ್ತು ಕುಟುಂಬ – ಒಂದೇ ಫೋನ್', count_sub_ch: 'AMR ಕಲಿಕೆಯ ಸವಾಲು', count_sub_camp: 'ತರಗತಿ / ಆರೋಗ್ಯ ಶಿಬಿರ',
+  c1_t: 'ನಾನು vs ಕಂಪ್ಯೂಟರ್', c1_x: 'ಒಬ್ಬ ಆಟಗಾರ + ಕಂಪ್ಯೂಟರ್', c2_t: '2 ಆಟಗಾರರು', c2_x: 'ನೀವು ಮತ್ತು ಸ್ನೇಹಿತ', c3_t: '3 ಆಟಗಾರರು', c3_x: 'ಮೂವರ ಸ್ಪರ್ಧೆ', c4_t: '4 ಆಟಗಾರರು', c4_x: 'ಪೂರ್ಣ ಗುಂಪು',
+  t2_t: '2 ತಂಡಗಳು', t3_t: '3 ತಂಡಗಳು', t4_t: '4 ತಂಡಗಳು', team_x: 'ತಂಡಗಳು ಸರದಿಯಂತೆ ಆಡುತ್ತವೆ',
+  count_next: 'ಆಟಗಾರರನ್ನು ರಚಿಸಲು ಮುಂದೆ', count_choose: 'ಆಟಗಾರರ ಸಂಖ್ಯೆ ಆರಿಸಿ',
+  count_note_bot: 'ನೀವು ಕಂಪ್ಯೂಟರ್ ಜೊತೆ ಆಡುತ್ತೀರಿ.', count_note_n: '{n} ಆಟಗಾರರು ಈ ಫೋನ್ ಹಂಚಿಕೊಳ್ಳುತ್ತಾರೆ.', count_note_more: 'ಮುಂದೆ ಪ್ರತಿ ಆಟಗಾರ ಅವತಾರ ಮತ್ತು ಬಣ್ಣ ಆರಿಸುತ್ತಾರೆ.', count_none: 'ಇನ್ನೂ ಏನೂ ಆರಿಸಿಲ್ಲ. ಒಂದು ಕಾರ್ಡ್ ಟ್ಯಾಪ್ ಮಾಡಿ.',
+
+  setup_title: 'ನಿಮ್ಮ ಆಟಗಾರರನ್ನು ರಚಿಸಿ', setup_sub: 'ಪ್ರತಿ ಆಟಗಾರ ಮೊದಲು ಅವತಾರ, ನಂತರ ಬಣ್ಣ ಆರಿಸಲಿ', setup_next: 'ಸೆಟ್ಟಿಂಗ್ಸ್‌ಗೆ ಮುಂದೆ', setup_ready: '{total} ರಲ್ಲಿ {ready} ಸಿದ್ಧ · ಅವತಾರ ಮತ್ತು ಬಣ್ಣ ಆರಿಸಿ',
+  name_ph: '{name} (ಹೆಸರು ಐಚ್ಛಿಕ)', ready_ok: '✔ ಸಿದ್ಧ', step1: 'ಹಂತ 1 · ಅವತಾರ ಆರಿಸಿ', step2: 'ಹಂತ 2 · ಕಾಯಿಯ ಬಣ್ಣ ಆರಿಸಿ',
+  colour_is: 'ಬಣ್ಣ: {c}', colour_taken: '✕ ಇರುವ ಬಣ್ಣಗಳನ್ನು ಬೇರೆ ಆಟಗಾರರು ತೆಗೆದುಕೊಂಡಿದ್ದಾರೆ.', taken: 'ತೆಗೆದುಕೊಳ್ಳಲಾಗಿದೆ',
+  bot_title: 'ಕಂಪ್ಯೂಟರ್ ಎದುರಾಳಿ', bot_sub: 'ಅದರ ರೂಪವನ್ನೂ ನೀವೇ ಆರಿಸಿ',
+  grp_kids: 'ಹುಡುಗಿಯರು ಮತ್ತು ಹುಡುಗರು', grp_adults: 'ಮಹಿಳೆಯರು ಮತ್ತು ಪುರುಷರು', grp_heroes: 'ಆರೋಗ್ಯ ವೀರರು', grp_animals: 'ಪ್ರಾಣಿಗಳು', grp_rewards: 'ಬಹುಮಾನಗಳು',
+  unlock_at: 'ಹಂತ {n} ಮುಗಿಸಿ', player_n: 'ಆಟಗಾರ {n}', team_n: 'ತಂಡ {n}', computer: 'ಕಂಪ್ಯೂಟರ್',
+  col_red: 'ಕೆಂಪು', col_blue: 'ನೀಲಿ', col_yellow: 'ಹಳದಿ', col_green: 'ಹಸಿರು', col_purple: 'ನೇರಳೆ', col_orange: 'ಕಿತ್ತಳೆ', col_pink: 'ಗುಲಾಬಿ', col_teal: 'ನೀಲಿಹಸಿರು',
+
+  gs_title: 'ನಿಮ್ಮ ಆಟ ಹೊಂದಿಸಿ', gs_sub: 'ಹಂತ ಮತ್ತು ಆಡುವ ರೀತಿ ಆರಿಸಿ', gs_start: '🚀 ಹಂತ {n} ಆರಂಭಿಸಿ', gs_level: 'ಹಂತ', gs_level_hint: '{tag}. ಮುಂದಿನ ಹಂತ ತೆರೆಯಲು ಈ ಹಂತ ಮುಗಿಸಿ.',
+  gs_bot: 'ಕಂಪ್ಯೂಟರ್ ಸಾಮರ್ಥ್ಯ', bot_easy: 'ಸುಲಭ', bot_easy_x: 'ಮೃದುವಾಗಿ ಆಡುತ್ತದೆ', bot_med: 'ಮಧ್ಯಮ', bot_med_x: 'ಕೆಲವೊಮ್ಮೆ ತಪ್ಪು', bot_hard: 'ಕಠಿಣ', bot_hard_x: 'ಹೆಚ್ಚಾಗಿ ಸರಿ',
+  gs_freq: 'AMR ಪ್ರಶ್ನೆಗಳ ಸಂಖ್ಯೆ', fq_light: 'ಕಡಿಮೆ', fq_light_x: '5 ಪ್ರಶ್ನೆ', fq_std: 'ಸಾಮಾನ್ಯ', fq_std_x: '10 ಪ್ರಶ್ನೆ', fq_learn: 'ಕಲಿಕೆ', fq_learn_x: '20 ಪ್ರಶ್ನೆ',
+  gs_dur: 'ಆಟದ ಅವಧಿ', du_quick: 'ತ್ವರಿತ', du_quick_x: 'ಮೊದಲು 100 ತಲುಪಿದವರು ಗೆಲ್ಲುತ್ತಾರೆ', du_std: 'ಸಾಮಾನ್ಯ', du_std_x: 'ಅರ್ಧ ಆಟಗಾರರು ಮುಗಿಸುತ್ತಾರೆ', du_ext: 'ದೀರ್ಘ', du_ext_x: 'ಪೂರ್ಣ ಶ್ರೇಣಿ',
+  gs_rule: 'ಗೆಲುವಿನ ನಿಯಮ', ru_exact: 'ನಿಖರ 100', ru_exact_x: 'ಮುಗಿಸಲು ಸರಿಯಾದ ಸಂಖ್ಯೆ ಬೇಕು', ru_bounce: 'ಹಿಂದಕ್ಕೆ ಪುಟಿತ', ru_bounce_x: '100 ದಾಟಿದರೆ ಹಿಂದಕ್ಕೆ',
+  gs_six: 'ಆರು ಬಂದರೆ ಇನ್ನೊಂದು ಸರದಿ', six_off: 'ಆಫ್', six_off_x: 'ಸರಳ', six_on: 'ಆನ್', six_on_x: 'ಸಾಂಪ್ರದಾಯಿಕ',
+
+  lv1_name: 'ಆರಂಭಿಕ', lv1_tag: 'ಆಂಟಿಬಯಾಟಿಕ್, ಕೀಟಾಣು ಮತ್ತು ಸ್ವಚ್ಛತೆಯ ಮೂಲಗಳು',
+  lv2_name: 'ಅನ್ವೇಷಕ', lv2_tag: 'ವೈದ್ಯರು, ಲಸಿಕೆಗಳು ಮತ್ತು ದಿನನಿತ್ಯದ ಆಯ್ಕೆಗಳು',
+  lv3_name: 'ತಜ್ಞ', lv3_tag: 'ರೆಸಿಸ್ಟೆನ್ಸ್, ಒನ್ ಹೆಲ್ತ್ ಮತ್ತು ಪರಿಸರ',
+  lv4_name: 'AMR ಚಾಂಪಿಯನ್', lv4_tag: 'ಅತ್ಯಂತ ಕಠಿಣ AMR ಪ್ರಶ್ನೆಗಳು',
+
+  as_title: 'ಸೆಟ್ಟಿಂಗ್ಸ್', as_sub: 'ಭಾಷೆ, ಶಬ್ದ ಮತ್ತು ಸುಲಭ ಬಳಕೆ', as_lang: 'ಭಾಷೆ',
+  as_sound: 'ಶಬ್ದ ಪರಿಣಾಮಗಳು', as_sound_x: 'ದಾಳ, ಹಾವು, ಏಣಿ', as_music: 'ಸಂಗೀತ', as_music_x: 'ಮೃದು ಹಿನ್ನೆಲೆ ಸಂಗೀತ',
+  as_haptics: 'ಕಂಪನ', as_haptics_x: 'ದಾಳ ಮತ್ತು ಹಾವಿನ ಕಡಿತ ಅನುಭವಿಸಿ', as_read: 'ಓದಿ ಹೇಳು', as_read_x: 'ಪ್ರಶ್ನೆ ಮತ್ತು ಮಾಹಿತಿ ಓದಿ ಹೇಳಲಾಗುತ್ತದೆ',
+  as_read_missing: 'ಈ ಫೋನ್‌ನಲ್ಲಿ ಇನ್ನೂ {lang} ಧ್ವನಿ ಇಲ್ಲ. Android ಸೆಟ್ಟಿಂಗ್ಸ್ → Text-to-speech ನಲ್ಲಿ ಸೇರಿಸಿ.',
+  as_shake: 'ಅಲ್ಲಾಡಿಸಿ ದಾಳ ಉರುಳಿಸಿ', as_shake_x: 'ಫೋನ್ ಅಲ್ಲಾಡಿಸಿದರೆ ದಾಳ ಉರುಳುತ್ತದೆ',
+  as_text: 'ಅಕ್ಷರದ ಗಾತ್ರ', tx_normal: 'ಸಾಮಾನ್ಯ', tx_large: 'ದೊಡ್ಡದು', tx_xl: 'ತುಂಬಾ ದೊಡ್ಡದು',
+  as_shapes: 'ಬಣ್ಣಗುರುಡುತನಕ್ಕೆ ಆಕಾರ', as_shapes_x: 'ಪ್ರತಿ ಕಾಯಿಯ ಮೇಲೆ ಒಂದು ಆಕಾರ', as_motion: 'ಕಡಿಮೆ ಅನಿಮೇಶನ್', as_motion_x: 'ನಿಧಾನ ಫೋನ್ ಅಥವಾ ತಲೆಸುತ್ತಿಗೆ',
+  as_easy: 'ಸುಲಭ ಮೋಡ್', as_easy_x: 'ದೊಡ್ಡ ಅಕ್ಷರ ಮತ್ತು ಓದಿ ಹೇಳುವುದು, ಒಂದೇ ಟ್ಯಾಪ್‌ನಲ್ಲಿ', as_easy_btn: '👵 ಸುಲಭ ಮೋಡ್ ಆನ್ ಮಾಡಿ',
+  as_style: 'ಶೈಲಿ', as_dice: 'ದಾಳ', as_board: 'ಬೋರ್ಡ್',
+  dice_classic: 'ಸಾಮಾನ್ಯ', dice_gold: 'ಚಿನ್ನ', dice_emerald: 'ಪಚ್ಚೆ', dice_royal: 'ರಾಜ',
+  board_classic: 'ಸಾಮಾನ್ಯ', board_festival: 'ಹಬ್ಬ', board_night: 'ರಾತ್ರಿ', board_royal: 'ರಾಜ',
+  as_note: 'ಈ ಆಟ AMR ಜಾಗೃತಿಗಾಗಿ. ಯಾವಾಗಲೂ ನಿಮ್ಮ ವೈದ್ಯರ ಸಲಹೆ ಪಾಲಿಸಿ.',
+
+  cards_title: 'AMR ಕಾರ್ಡ್‌ಗಳು', cards_sub: '{total} ರಲ್ಲಿ {n} ಸಿಕ್ಕಿವೆ. ಹಾವು ಮತ್ತು ಏಣಿಗಳ ಮೇಲೆ ನಿಂತು ಸಂಗ್ರಹಿಸಿ.', card_locked: 'ಇನ್ನೂ ಸಿಕ್ಕಿಲ್ಲ',
+  card_snake: 'ಸೂಪರ್‌ಬಗ್', card_ladder: 'ಒಳ್ಳೆಯ ಅಭ್ಯಾಸ', card_new: '🃏 ಹೊಸ AMR ಕಾರ್ಡ್!',
+
+  res_title: 'ಹಂತ {n} ಮುಗಿಯಿತು!', res_wins: '{name} ಗೆದ್ದರು', res_unlocked: 'ಹಂತ {n} · {name} ತೆರೆಯಿತು! ಕಠಿಣ AMR ಪ್ರಶ್ನೆಗಳು, ಹೆಚ್ಚು ಅಂಕ.', res_all: 'ನೀವು ಎಲ್ಲಾ ಹಂತ ಮುಗಿಸಿದ್ದೀರಿ. ನೀವು AMR ಚಾಂಪಿಯನ್!',
+  res_reached: '100 ತಲುಪಿದರು', res_stopped: '{n} ರಲ್ಲಿ ನಿಂತರು', res_knowledge: '🧠 ಜ್ಞಾನ: {a} ರಲ್ಲಿ {c} ಸರಿ ({p}%)', res_noq: '🧠 ಯಾವುದೇ ಪ್ರಶ್ನೆ ಬರಲಿಲ್ಲ',
+  res_note: 'ಆಟದ ಅಂಕಗಳು ಮೋಜಿಗಾಗಿ. ಜ್ಞಾನದ ಶೇಕಡಾ AMR ಪ್ರಶ್ನೆಗಳಿಗೆ ಎಷ್ಟು ಸರಿ ಉತ್ತರಿಸಿದರು ಎಂದು ತೋರಿಸುತ್ತದೆ.',
+  res_next: '{icon} ಮುಂದೆ: ಹಂತ {n} · {name}', res_home: '🏠 ಮುಖಪುಟ', res_replay: '🔁 ಹಂತ ಮತ್ತೆ', res_share: '📤 WhatsApp ನಲ್ಲಿ ಹಂಚಿ', res_cert: '📜 ಪ್ರಮಾಣಪತ್ರ',
+  res_new: '🎁 ಹೊಸದು ತೆರೆಯಿತು!', rw_avatar: 'ಅವತಾರ: {name}', rw_dice: 'ದಾಳ: {name}', rw_board: 'ಬೋರ್ಡ್: {name}',
+  camp_board: '🏫 ಶಿಬಿರ ಸ್ಕೋರ್‌ಬೋರ್ಡ್', camp_games: '{n} ಆಟಗಳು ಆಡಲಾಗಿದೆ', camp_wins: '{n} ಗೆಲುವು', camp_pts: '{n} ಅಂಕ', camp_reset: 'ಸ್ಕೋರ್‌ಬೋರ್ಡ್ ಅಳಿಸಿ',
+  share_text: '{name} AMRsense ಜಾಗೃತಿ ಆಟದ ಹಂತ {n} ಗೆದ್ದರು! 🧠 {a} ರಲ್ಲಿ {c} AMR ಉತ್ತರ ಸರಿ. ಆಡಿ, ಕಲಿಯಿರಿ, AMR ತಡೆಯಿರಿ.',
+  share_text_noq: '{name} AMRsense ಜಾಗೃತಿ ಆಟದ ಹಂತ {n} ಗೆದ್ದರು! ಆಡಿ, ಕಲಿಯಿರಿ, AMR ತಡೆಯಿರಿ.',
+  sc_won: '{name} ಗೆದ್ದರು!', sc_amr: 'AMR ಉತ್ತರ: {a} ರಲ್ಲಿ {c} ಸರಿ', sc_tag: 'ಆಡಿ · ಕಲಿಯಿರಿ · AMR ತಡೆಯಿರಿ',
+  cert_title: 'ಸಾಧನೆಯ ಪ್ರಮಾಣಪತ್ರ', cert_given: 'ಈ ಪ್ರಮಾಣಪತ್ರವನ್ನು ಹೆಮ್ಮೆಯಿಂದ ನೀಡಲಾಗಿದೆ', cert_for: 'AMRsense ಜಾಗೃತಿ ಆಟದ ಎಲ್ಲಾ 4 ಹಂತಗಳನ್ನು ಮುಗಿಸಿ ಆದ', cert_champ: 'AMR ಚಾಂಪಿಯನ್', cert_date: 'ದಿನಾಂಕ: {d}',
+  share_fail: 'ಹಂಚಲು ಆಗಲಿಲ್ಲ. ಚಿತ್ರವನ್ನು ಉಳಿಸಲಾಗಿದೆ.',
+
+  ach_champion: 'ಆಟದ ಚಾಂಪಿಯನ್', ach_ladder: 'ಏಣಿ ಏರುವವರು', ach_survivor: 'ಹಾವಿನಿಂದ ಪಾರಾದವರು', ach_shield: 'ಗುರಾಣಿ ವೀರ', ach_learner: 'ಕುತೂಹಲಿ ಕಲಿಯುವವರು', ach_master: 'AMR ಕ್ವಿಜ್ ಮಾಸ್ಟರ್', ach_perfect: 'ಪೂರ್ಣ ಅಂಕ',
+
+  mascot_good: 'ಡಾ. ಢಾಲ್', mascot_bad: 'ಸೂಪರ್‌ಬಗ್',
+
+  av_girl: 'ಹುಡುಗಿ', av_boy: 'ಹುಡುಗ', av_child: 'ಮಗು', av_student_girl: 'ವಿದ್ಯಾರ್ಥಿನಿ', av_student_boy: 'ವಿದ್ಯಾರ್ಥಿ',
+  av_woman: 'ಮಹಿಳೆ', av_man: 'ಪುರುಷ', av_hijab: 'ತಲೆವಸ್ತ್ರದ ಮಹಿಳೆ', av_turban: 'ಪೇಟದ ಪುರುಷ', av_person: 'ವ್ಯಕ್ತಿ', av_grandma: 'ಅಜ್ಜಿ', av_grandpa: 'ಅಜ್ಜ',
+  av_doctor_w: 'ವೈದ್ಯೆ', av_doctor_m: 'ವೈದ್ಯ', av_scientist: 'ವಿಜ್ಞಾನಿ', av_farmer_w: 'ರೈತ ಮಹಿಳೆ', av_farmer_m: 'ರೈತ', av_teacher: 'ಶಿಕ್ಷಕಿ', av_heroine: 'ಸೂಪರ್ ನಾಯಕಿ', av_hero: 'ಸೂಪರ್ ಹೀರೋ',
+  av_tiger: 'ಹುಲಿ', av_lion: 'ಸಿಂಹ', av_panda: 'ಪಾಂಡಾ', av_elephant: 'ಆನೆ', av_peacock: 'ನವಿಲು', av_cow: 'ಹಸು',
+  av_robot: 'ರೋಬೋಟ್', av_alien: 'ಏಲಿಯನ್', av_cyborg: 'ಸೈಬೋರ್ಗ್', av_ufo: 'ಅಂತರಿಕ್ಷ ನೌಕೆ',
+  av_asha: 'ಆಶಾ ಕಾರ್ಯಕರ್ತೆ', av_vet: 'ಪಶುವೈದ್ಯ', av_champion: 'AMR ಚಾಂಪಿಯನ್'
+};

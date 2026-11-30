@@ -1,21 +1,23 @@
 import { Screen } from '../components/Layout.jsx';
+import { t } from '../i18n/index.js';
 
 const MODES = [
-  { id: 'single', icon: '🤖', title: 'Play vs Computer', badge: 'Solo', text: 'You against a computer opponent. You choose how strong it is.' },
-  { id: 'local', icon: '👨‍👩‍👧‍👦', title: 'Play with Friends & Family', badge: '2–4', text: 'Take turns on this one phone. You choose 2, 3 or 4 players.' },
-  { id: 'challenge', icon: '🎓', title: 'AMR Learning Challenge', badge: 'Learn', text: 'More AMR questions. Play alone vs computer or with up to 4 players.' }
+  { id: 'single', icon: '🤖', k: 'mode_single' },
+  { id: 'local', icon: '👨‍👩‍👧‍👦', k: 'mode_local' },
+  { id: 'challenge', icon: '🎓', k: 'mode_ch' },
+  { id: 'camp', icon: '🏫', k: 'mode_camp' }
 ];
 
 export default function GameMode({ value, onSelect, onBack, onNext }) {
   return (
     <Screen
-      title="How do you want to play?"
-      subtitle="Tap one option"
+      title={t('mode_title')}
+      subtitle={t('mode_sub')}
       step="1/4"
       onBack={onBack}
       footer={
         <button className="btn primary big" disabled={!value} onClick={onNext}>
-          {value ? 'Continue' : 'Choose how to play'}
+          {value ? t('continue') : t('mode_choose')}
         </button>
       }
     >
@@ -30,8 +32,8 @@ export default function GameMode({ value, onSelect, onBack, onNext }) {
           >
             <span className="emoji">{m.icon}</span>
             <span className="choice-body">
-              <strong>{m.title} <em className="badge">{m.badge}</em></strong>
-              <small>{m.text}</small>
+              <strong>{t(`${m.k}_t`)} <em className="badge">{t(`${m.k}_b`)}</em></strong>
+              <small>{t(`${m.k}_x`)}</small>
             </span>
             <span className="tick">{value === m.id ? '✔' : ''}</span>
           </button>

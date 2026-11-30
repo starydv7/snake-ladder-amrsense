@@ -1,40 +1,66 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import BoardSvg from '../components/BoardSvg.jsx';
-import { Dice, Sheet } from '../components/Layout.jsx';
-import { QuizScreen, SnakeAlert, LadderReward, FinishModal } from './EventScreens.jsx';
+import { Dice, Sheet, Avatar, Mascot } from '../components/Layout.jsx';
+import { QuizScreen, SnakeAlert, LadderReward, FinishModal, ShieldSaved } from './EventScreens.jsx';
 import { roll, ackEvent, answerQuiz, botChoice, quizCellsFor, skipTurn } from '../engine/GameEngine.js';
-import { snakeSlidePoints, ladderClimbPoints, fitCellHeight } from '../engine/BoardEngine.js';
+import { snakeSlidePoints, ladderClimbPoints, fitCellHeight, cellCenter } from '../engine/BoardEngine.js';
 import { QUESTION_LIMITS } from '../services/QuestionService.js';
 import { saveGame, saveSeen } from '../services/GameStorage.js';
-import { sfx, setSoundEnabled } from '../services/sound.js';
+import { sfx, startMusic, stopMusic } from '../services/sound.js';
+import { haptic } from '../services/haptics.js';
 import { levelInfo } from '../data/levels.js';
 import { COLORS } from '../theme.js';
+import { t } from '../i18n/index.js';
 
 // Each player has this many seconds to tap the dice. If time runs out the
 // turn is lost: the token stays where it is and the next player goes.
 export const TURN_SECONDS = 15;
 
-function PlayerChip({ p, pos, isCur, timer, side }) {
+function PlayerChip({ p, pos, isCur, timer, side, shapes }) {
   return (
     <div className={`pchip ${side} ${isCur ? 'cur' : ''} ${p.status === 'finished' ? 'done' : ''}`} style={{ '--c': COLORS[p.color].hex }}>
       <span className="pchip-av">
-        {p.avatar}
+        <Avatar id={p.avatar} color={p.color} size={38} shape={shapes} />
         {timer && (
           <svg className={`ring ${timer.warn ? 'warn' : ''}`} viewBox="0 0 40 40" aria-hidden="true">
             <circle className="bg" cx="20" cy="20" r="18" pathLength="100" />
             <circle className="fg" cx="20" cy="20" r="18" pathLength="100" strokeDasharray={`${(timer.left / TURN_SECONDS) * 100} 100`} />
           </svg>
         )}
+        {p.shield && <span className="pchip-shield" title="Vaccine Shield">🛡️</span>}
       </span>
       <span className="pchip-text">
         <strong>{p.name}</strong>
-        <small>{p.status === 'finished' ? `🏁 #${p.rank}` : `Sq ${pos}`} · {p.points}pts</small>
+        <small>{p.status === 'finished' ? `🏁 #${p.rank}` : t('sq', { n: pos })} · {t('pts', { n: p.points })}</small>
       </span>
     </div>
   );
 }
 
-export default function GameBoard({ initial, onGameOver, onExit }) {
+function Tutorial({ onDone }) {
+  const [i, setI] = useState(0);
+  const steps = [
+    { icon: '🎲', title: t('tut1_t'), body: t('tut1_b') },
+    { icon: '❓', title: t('tut2_t'), body: t('tut2_b') },
+    { icon: '🐍', title: t('tut3_t'), body: t('tut3_b') }
+  ];
+  const s = steps[i];
+  const last = i === steps.length - 1;
+  return (
+    <Sheet>
+      <div className="tut-art" key={i}>
+        {i === 2 ? (<><Mascot kind="bad" size={76} /><Mascot kind="good" size={76} /></>) : <span className="tut-icon">{s.icon}</span>}
+        {i === 0 && <span className="tut-hand">👆</span>}
+      </div>
+      <h2 key={`t${i}`}>{s.title}</h2>
+      <p className="tut-body" key={`b${i}`}>{s.body}</p>
+      <div className="tut-dots">{steps.map((_, k) => <i key={k} className={k === i ? 'on' : ''} />)}</div>
+      <button className="btn primary big" onClick={() => (last ? onDone() : setI(i + 1))}>{last ? t('tut_go') : t('tut_next')}</button>
+    </Sheet>
+  );
+}
+
+export default function GameBoard({ initial, onGameOver, onExit, prefs, setPrefs, cards, onCard }) {
   const [g, setG] = useState(initial);
   const gRef = useRef(initial);
   const [shown, setShown] = useState(() => Object.fromEntries(initial.players.map((p) => [p.id, p.position])));
@@ -43,11 +69,15 @@ export default function GameBoard({ initial, onGameOver, onExit }) {
   const [moving, setMoving] = useState(false);
   const [eventVisible, setEventVisible] = useState(true);
   const [paused, setPaused] = useState(false);
-  const [soundOn, setSoundOn] = useState(initial.settings.sound);
   const [toast, setToast] = useState(null);
   const [pop, setPop] = useState(null);
   const [fx, setFx] = useState(null);
   const [activeJump, setActiveJump] = useState(null);
+  const [camera, setCamera] = useState(null);
+  const [trail, setTrail] = useState([]);
+  const [sliding, setSliding] = useState(null);
+  const [tutorial, setTutorial] = useState(!prefs.tutorialDone);
+  const motion = !prefs.reduceMotion;
 
   // Board sizing: fill the free space between the top bar and the bottom dock.
   const fitRef = useRef(null);
@@ -72,13 +102,22 @@ export default function GameBoard({ initial, onGameOver, onExit }) {
   const busyRef = useRef(false);
   const overRef = useRef(false);
   const toastTimer = useRef(null);
+  const motionRef = useRef(motion);
+  motionRef.current = motion;
 
-  useEffect(() => { pausedRef.current = paused; }, [paused]);
-  useEffect(() => { setSoundEnabled(soundOn); }, [soundOn]);
+  useEffect(() => { pausedRef.current = paused || tutorial; }, [paused, tutorial]);
   useEffect(() => {
     aliveRef.current = true;
-    return () => { aliveRef.current = false; clearTimeout(toastTimer.current); };
+    return () => { aliveRef.current = false; clearTimeout(toastTimer.current); stopMusic(); };
   }, []);
+
+  const L = levelInfo(g.settings.level);
+
+  // Soft music while playing; it stops when paused or turned off.
+  useEffect(() => {
+    if (prefs.music && !paused) startMusic(L.n);
+    else stopMusic();
+  }, [prefs.music, paused, L.n]);
 
   const showToast = useCallback((text, tone = 'info', ms = 1800) => {
     clearTimeout(toastTimer.current);
@@ -109,6 +148,13 @@ export default function GameBoard({ initial, onGameOver, onExit }) {
     while (pausedRef.current && aliveRef.current) await new Promise((r) => setTimeout(r, 150));
   }, []);
 
+  const focus = useCallback((pos, color) => {
+    const p = typeof pos === 'number' ? cellCenter(pos, chRef.current) : pos;
+    // The board stays still and fully visible; only a short trail follows the running token.
+    if (!motionRef.current) return;
+    if (color) setTrail((tr) => [...tr.slice(-5), { x: p.x, y: p.y, c: color, k: `${Date.now()}${Math.random()}` }]);
+  }, []);
+
   const doRoll = useCallback(async () => {
     const cur = gRef.current;
     if (busyRef.current || pausedRef.current || cur.phase !== 'AWAIT_ROLL' || cur.status !== 'in_progress') return;
@@ -117,83 +163,109 @@ export default function GameBoard({ initial, onGameOver, onExit }) {
     if (next === cur) { busyRef.current = false; return; }
     commit(next);
     const m = next.lastMove;
+    const mover = next.players.find((p) => p.id === m.playerId);
+    const color = COLORS[mover.color].hex;
     setEventVisible(false);
     setRolling(true);
     sfx.dice();
+    haptic.dice();
     await wait(1000);
     if (!aliveRef.current) return;
     setDiceVal(m.dice);
     setRolling(false);
+    sfx.land();
+    haptic.land();
     setPop({ n: m.dice, key: m.id });
     setMoving(true);
-    await wait(900);
+    await wait(850);
     if (!aliveRef.current) return;
     setPop(null);
-    if (m.blocked) showToast('Need an exact roll to reach 100');
+    if (m.blocked) showToast(t('toast_exact'));
+    if (m.path.length) focus(m.from || m.path[0]);
     for (const c of m.path) {
       if (!aliveRef.current) return;
       setShown((s) => ({ ...s, [m.playerId]: c }));
+      focus(c, color);
       sfx.step();
-      await wait(260);
+      haptic.step();
+      await wait(270);
+    }
+    const ev = next.pending?.kind;
+    if (ev === 'shielded') {
+      setFx('shield');
+      setActiveJump(m.landing);
+      sfx.shield();
+      haptic.correct();
+      await wait(1000);
+      setFx(null);
+      setActiveJump(null);
     }
     if (m.jump) {
-      await wait(400);
+      await wait(350);
       if (!aliveRef.current) return;
       setActiveJump(m.landing);
       setFx(m.jump);
-      m.jump === 'ladder' ? sfx.ladder() : sfx.snake();
-      await wait(450);
+      if (m.jump === 'ladder') { sfx.ladder(); haptic.ladder(); } else { sfx.snake(); haptic.snake(); }
+      setSliding(m.jump === 'snake' ? 'swallowed' : 'climbing');
+      await wait(550);
       const pts = m.jump === 'snake'
         ? snakeSlidePoints(m.landing, m.to, chRef.current)
         : ladderClimbPoints(m.landing, m.to, 10, chRef.current);
       for (const pt of pts) {
         if (!aliveRef.current) return;
         setShown((s) => ({ ...s, [m.playerId]: pt }));
+        focus(pt);
         await wait(m.jump === 'snake' ? 60 : 85);
       }
       await wait(250);
       setFx(null);
       setActiveJump(null);
+      setSliding(null);
     }
     if (!aliveRef.current) return;
     setShown((s) => ({ ...s, [m.playerId]: m.to }));
-    await wait(200);
+    await wait(260);
+    setCamera(null);
+    setTimeout(() => aliveRef.current && setTrail([]), 500);
     setMoving(false);
     setEventVisible(true);
     busyRef.current = false;
-  }, [commit, wait, showToast]);
+  }, [commit, wait, showToast, focus]);
 
   const ack = useCallback(() => {
-    const n = ackEvent(gRef.current);
-    if (n === gRef.current) return;
+    const before = gRef.current;
+    const n = ackEvent(before);
+    if (n === before) return;
+    const reward = before.pending?.kind === 'quiz' && before.pending.answered?.reward === 'extra';
     commit(n);
     setEventVisible(true);
-  }, [commit]);
+    if (reward && n.status === 'in_progress') showToast(t('toast_extra', { name: n.players[n.turn].name }), 'info', 1800);
+  }, [commit, showToast]);
 
   const answer = useCallback((i) => {
     const n = answerQuiz(gRef.current, i);
     if (n === gRef.current) return;
     commit(n);
-    n.pending.answered.correct ? sfx.correct() : sfx.wrong();
+    if (n.pending.answered.correct) { sfx.correct(); setTimeout(sfx.coin, 250); haptic.correct(); } else { sfx.wrong(); haptic.warn(); }
   }, [commit]);
 
   // Computer player automation.
   useEffect(() => {
-    if (paused || moving || rolling || g.status !== 'in_progress') return undefined;
+    if (paused || tutorial || moving || rolling || g.status !== 'in_progress') return undefined;
     const cur = g.players[g.turn];
     if (!cur.isBot) return undefined;
-    let t;
-    if (g.phase === 'AWAIT_ROLL') t = setTimeout(doRoll, 1100);
+    let tm;
+    if (g.phase === 'AWAIT_ROLL') tm = setTimeout(doRoll, 1100);
     else if (g.phase === 'AWAIT_ACK' && eventVisible) {
-      if (g.pending.kind === 'quiz' && !g.pending.answered) t = setTimeout(() => answer(botChoice(gRef.current)), 2500);
-      else t = setTimeout(ack, 2500);
+      if (g.pending.kind === 'quiz' && !g.pending.answered) tm = setTimeout(() => answer(botChoice(gRef.current)), 2500);
+      else tm = setTimeout(ack, 2800);
     }
-    return () => clearTimeout(t);
-  }, [g, paused, moving, rolling, eventVisible, doRoll, ack, answer]);
+    return () => clearTimeout(tm);
+  }, [g, paused, tutorial, moving, rolling, eventVisible, doRoll, ack, answer]);
 
   useEffect(() => {
     if (!eventVisible || moving || rolling || !g.pending) return;
-    if (g.pending.kind === 'finish') sfx.win();
+    if (g.pending.kind === 'finish') { sfx.win(); haptic.ladder(); }
   }, [g.pending, eventVisible, moving, rolling]);
 
   // Game finished -> hand over to results (once).
@@ -205,18 +277,28 @@ export default function GameBoard({ initial, onGameOver, onExit }) {
   }, [g, moving, rolling, onGameOver]);
 
   const quizCells = useMemo(() => quizCellsFor(g.settings), [g.settings]);
-  const L = levelInfo(g.settings.level);
   const busy = moving || rolling;
   const turnPlayer = busy && g.lastMove ? g.players.find((p) => p.id === g.lastMove.playerId) : g.players[g.turn];
   const cur = g.players[g.turn];
   const humanTurn = !cur.isBot;
-  const canRoll = !busy && !paused && g.phase === 'AWAIT_ROLL' && humanTurn && g.status === 'in_progress';
+  const canRoll = !busy && !paused && !tutorial && g.phase === 'AWAIT_ROLL' && humanTurn && g.status === 'in_progress';
   const showEvent = g.phase === 'AWAIT_ACK' && eventVisible && !busy && g.pending;
   const limit = QUESTION_LIMITS[g.settings.questionFrequency];
 
+  // Collect AMR cards when a snake/ladder lesson is shown. isNew is fixed per event.
+  const newCardRef = useRef({});
+  let isNewCard = false;
+  if (showEvent && ['snake', 'ladder', 'shielded'].includes(g.pending.kind)) {
+    const pid = g.pending.id;
+    const cardId = `${g.pending.kind === 'ladder' ? 'l' : 's'}${g.pending.from}`;
+    if (!(pid in newCardRef.current)) newCardRef.current[pid] = { cardId, isNew: !cards.includes(cardId) };
+    isNewCard = newCardRef.current[pid].isNew;
+  }
+  useEffect(() => {
+    Object.values(newCardRef.current).forEach((v) => { if (v.isNew && !v.saved) { v.saved = true; onCard(v.cardId); } });
+  });
+
   // ---- 15-second turn timer ----
-  // The timer belongs to one turn (turnKey). It freezes while paused and,
-  // when it reaches 0, the player loses the turn.
   const turnKey = `${g.moveNo}-${g.turn}`;
   const turnKeyRef = useRef(turnKey);
   turnKeyRef.current = turnKey;
@@ -225,14 +307,14 @@ export default function GameBoard({ initial, onGameOver, onExit }) {
 
   useEffect(() => {
     if (!canRoll) return undefined;
-    const t = setInterval(() => {
+    const tm = setInterval(() => {
       setTimer((prev) => {
         const k = turnKeyRef.current;
         const left = prev.key === k ? prev.left : TURN_SECONDS;
         return { key: k, left: Math.max(0, left - 1) };
       });
     }, 1000);
-    return () => clearInterval(t);
+    return () => clearInterval(tm);
   }, [canRoll, turnKey]);
 
   useEffect(() => {
@@ -242,21 +324,44 @@ export default function GameBoard({ initial, onGameOver, onExit }) {
     if (n === gRef.current) return;
     commit(n);
     sfx.wrong();
-    showToast(`⏰ Time up! ${missed.name} missed this turn`, 'bad', 2200);
+    haptic.warn();
+    showToast(t('toast_timeout', { name: missed.name }), 'bad', 2200);
   }, [timer, turnKey, canRoll, commit, showToast]);
 
   useEffect(() => {
-    if (canRoll && timeLeft > 0 && timeLeft <= 5) sfx.step();
+    if (canRoll && timeLeft > 0 && timeLeft <= 5) { sfx.tick(); haptic.tap(); }
   }, [timeLeft, canRoll]);
 
-  const timerOn = humanTurn && g.phase === 'AWAIT_ROLL' && !busy && g.status === 'in_progress';
+  // Shake the phone to roll (optional).
+  const rollRef = useRef(doRoll);
+  rollRef.current = doRoll;
+  const canRollRef = useRef(canRoll);
+  canRollRef.current = canRoll;
+  useEffect(() => {
+    if (!prefs.shakeToRoll) return undefined;
+    let last = 0;
+    const onMotion = (e) => {
+      const a = e.accelerationIncludingGravity || e.acceleration;
+      if (!a) return;
+      const mag = Math.hypot(a.x || 0, a.y || 0, a.z || 0);
+      const now = Date.now();
+      if (mag > 24 && now - last > 1500 && canRollRef.current) {
+        last = now;
+        rollRef.current();
+      }
+    };
+    window.addEventListener('devicemotion', onMotion);
+    return () => window.removeEventListener('devicemotion', onMotion);
+  }, [prefs.shakeToRoll]);
+
+  const timerOn = humanTurn && g.phase === 'AWAIT_ROLL' && !busy && g.status === 'in_progress' && !tutorial;
   const warn = timeLeft <= 5;
 
-  let status = `${turnPlayer.name}'s turn`;
-  if (rolling) status = `${turnPlayer.name} is rolling…`;
-  else if (busy) status = `${turnPlayer.name} rolled ${g.lastMove?.dice}`;
-  else if (turnPlayer.isBot) status = 'Computer is playing…';
-  else if (g.phase === 'AWAIT_ROLL') status = `${turnPlayer.name}, tap the dice!`;
+  let status = t('st_turn', { name: turnPlayer.name });
+  if (rolling) status = t('st_rolling', { name: turnPlayer.name });
+  else if (busy) status = t('st_rolled', { name: turnPlayer.name, n: g.lastMove?.dice });
+  else if (turnPlayer.isBot) status = t('st_cpu');
+  else if (g.phase === 'AWAIT_ROLL') status = t('st_tap', { name: turnPlayer.name });
 
   // Players sit on both sides of the dice: P1, P3 on the left; P2, P4 on the right.
   const left = g.players.filter((_, i) => i % 2 === 0);
@@ -269,6 +374,7 @@ export default function GameBoard({ initial, onGameOver, onExit }) {
         key={p.id}
         p={p}
         side={side}
+        shapes={prefs.shapes}
         pos={typeof pos === 'number' ? pos : p.position}
         isCur={isCur}
         timer={isCur && timerOn && p.id === cur.id ? { left: timeLeft, warn } : null}
@@ -276,30 +382,48 @@ export default function GameBoard({ initial, onGameOver, onExit }) {
     );
   };
 
+  const toggle = (k) => setPrefs({ ...prefs, [k]: !prefs[k] });
+  const evProps = { player: cur, canContinue: humanTurn, onContinue: ack, readAloud: prefs.readAloud && humanTurn, isNewCard };
+
   return (
     <div className="screen board-screen">
       <header className="game-bar">
         <button className="round-btn" onClick={() => setPaused(true)} aria-label="Pause">⏸</button>
         <div className="level-pill" style={{ '--a': L.frame[0], '--b': L.frame[1] }}>
           <span>{L.icon}</span>
-          <strong>Level {L.n}</strong>
-          <small>{L.name} · ❓ {g.asked}/{limit}</small>
+          <strong>{t('level_n', { n: L.n })}</strong>
+          <small>{t(`lv${L.n}_name`)} · ❓ {g.asked}/{limit}</small>
         </div>
-        <button className="round-btn" onClick={() => setSoundOn((v) => !v)} aria-label="Sound">{soundOn ? '🔊' : '🔇'}</button>
+        <button className="round-btn" onClick={() => toggle('sound')} aria-label="Sound">{prefs.sound ? '🔊' : '🔇'}</button>
       </header>
 
       <div className={`board-wrap ${fx ? `fx-${fx}` : ''}`}>
         <div className="board-fit" ref={fitRef}>
-          <BoardSvg players={g.players} shown={shown} currentId={turnPlayer.id} quizCells={quizCells} activeJump={activeJump} ch={ch} frame={L.frame} />
+          <BoardSvg
+            players={g.players}
+            shown={shown}
+            currentId={turnPlayer.id}
+            quizCells={quizCells}
+            activeJump={activeJump}
+            ch={ch}
+            frame={L.frame}
+            theme={prefs.boardTheme}
+            shapes={prefs.shapes}
+            camera={camera}
+            trail={motion ? trail : []}
+            startLabel={t('start')}
+            sliding={sliding}
+          />
         </div>
         {pop && (
           <div className="roll-pop" key={pop.key} style={{ '--c': COLORS[turnPlayer.color].hex }}>
             <span className="roll-pop-n">{pop.n}</span>
-            <span className="roll-pop-t">{turnPlayer.name} rolled</span>
+            <span className="roll-pop-t">{t('roll_pop', { name: turnPlayer.name })}</span>
           </div>
         )}
-        {fx === 'snake' && <div className="fx-text bad">🐍 Snake bite!</div>}
-        {fx === 'ladder' && <div className="fx-text good">🪜 Climb up!</div>}
+        {fx === 'snake' && <div className="fx-text bad">{t('fx_snake')}</div>}
+        {fx === 'ladder' && <div className="fx-text good">{t('fx_ladder')}</div>}
+        {fx === 'shield' && <div className="fx-text shield">{t('fx_shield')}</div>}
         {toast && <div className={`toast ${toast.tone}`} key={toast.key}>{toast.text}</div>}
       </div>
 
@@ -313,8 +437,8 @@ export default function GameBoard({ initial, onGameOver, onExit }) {
           <button
             className={`dice-btn ${canRoll ? 'ready' : ''} ${warn && canRoll ? 'warn' : ''}`}
             disabled={!canRoll}
-            onClick={doRoll}
-            aria-label={canRoll ? `Tap to roll the dice, ${timeLeft} seconds left` : 'Dice'}
+            onClick={() => { haptic.tap(); doRoll(); }}
+            aria-label={canRoll ? t('dice_tap', { s: timeLeft }) : 'Dice'}
             style={{ '--c': COLORS[turnPlayer.color].hex }}
           >
             {timerOn && (
@@ -323,9 +447,9 @@ export default function GameBoard({ initial, onGameOver, onExit }) {
                 <circle className="fg" cx="50" cy="50" r="46" pathLength="100" strokeDasharray={`${(timeLeft / TURN_SECONDS) * 100} 100`} />
               </svg>
             )}
-            <Dice value={diceVal} rolling={rolling} size={54} />
+            <Dice value={diceVal} rolling={rolling} size={54} skin={prefs.diceSkin} />
             <span className="dice-label">
-              {canRoll ? `TAP · ${timeLeft}s` : rolling ? 'Rolling…' : busy ? 'Moving…' : turnPlayer.isBot ? 'CPU…' : paused ? 'Paused' : 'Wait'}
+              {canRoll ? t('dice_tap', { s: timeLeft }) : rolling ? t('dice_rolling') : busy ? t('dice_moving') : turnPlayer.isBot ? t('dice_cpu') : paused ? t('dice_paused') : t('dice_wait')}
             </span>
           </button>
 
@@ -334,26 +458,28 @@ export default function GameBoard({ initial, onGameOver, onExit }) {
       </section>
 
       {showEvent && g.pending.kind === 'quiz' && (
-        <QuizScreen game={g} player={cur} canAnswer={humanTurn} onAnswer={answer} onContinue={ack} />
+        <QuizScreen game={g} player={cur} canAnswer={humanTurn} onAnswer={answer} onContinue={ack} readAloud={prefs.readAloud && humanTurn} />
       )}
-      {showEvent && g.pending.kind === 'snake' && (
-        <SnakeAlert pend={g.pending} player={cur} canContinue={humanTurn} onContinue={ack} />
-      )}
-      {showEvent && g.pending.kind === 'ladder' && (
-        <LadderReward pend={g.pending} player={cur} canContinue={humanTurn} onContinue={ack} />
-      )}
-      {showEvent && g.pending.kind === 'finish' && (
-        <FinishModal pend={g.pending} player={cur} canContinue={humanTurn} onContinue={ack} />
+      {showEvent && g.pending.kind === 'snake' && <SnakeAlert pend={g.pending} {...evProps} />}
+      {showEvent && g.pending.kind === 'ladder' && <LadderReward pend={g.pending} {...evProps} />}
+      {showEvent && g.pending.kind === 'shielded' && <ShieldSaved pend={g.pending} {...evProps} />}
+      {showEvent && g.pending.kind === 'finish' && <FinishModal pend={g.pending} {...evProps} />}
+
+      {tutorial && !paused && (
+        <Tutorial onDone={() => { setTutorial(false); setPrefs({ ...prefs, tutorialDone: true }); }} />
       )}
 
       {paused && (
         <Sheet>
           <div className="event-emoji">⏸️</div>
-          <h2>Game paused</h2>
-          <p>Your game is saved. The turn timer is stopped.</p>
-          <button className="btn primary big" onClick={() => setPaused(false)}>▶ Resume</button>
-          <button className="btn ghost-btn big" onClick={() => setSoundOn((v) => !v)}>{soundOn ? '🔊 Sound on' : '🔇 Sound off'}</button>
-          <button className="btn ghost-btn big" onClick={onExit}>💾 Save &amp; exit</button>
+          <h2>{t('paused_title')}</h2>
+          <p>{t('paused_text')}</p>
+          <button className="btn primary big" onClick={() => setPaused(false)}>{t('resume')}</button>
+          <div className="two-btn">
+            <button className="btn ghost-btn" onClick={() => toggle('sound')}>{prefs.sound ? t('sound_on') : t('sound_off')}</button>
+            <button className="btn ghost-btn" onClick={() => toggle('music')}>{prefs.music ? t('music_on') : t('music_off')}</button>
+          </div>
+          <button className="btn ghost-btn big" onClick={onExit}>{t('save_exit')}</button>
         </Sheet>
       )}
     </div>
