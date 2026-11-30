@@ -22,7 +22,9 @@ export const DEFAULT_SETTINGS = {
   extraRollOnSix: false,
   language: 'en',
   sound: true,
-  botLevel: 'medium'
+  botLevel: 'medium',
+  level: 1,
+  quizPoints: QUIZ_POINTS
 };
 
 const QUIZ_STEP = { light: 3, standard: 2, learning: 1 };
@@ -54,7 +56,9 @@ export function createGame({ mode, settings, players, seen = [] }) {
       answered: 0,
       correct: 0,
       snakes: 0,
-      ladders: 0
+      ladders: 0,
+      shield: false,
+      shieldsUsed: 0
     })),
     turn: 0,
     phase: 'AWAIT_ROLL',
@@ -63,6 +67,7 @@ export function createGame({ mode, settings, players, seen = [] }) {
     usedQ: [...seen],
     pending: null,
     lastMove: null,
+    extraTurn: null,
     rankings: [],
     finalRanking: [],
     history: [],
@@ -102,7 +107,10 @@ function endGameIfNeeded(s) {
 function advance(s) {
   if (endGameIfNeeded(s)) return;
   const mover = s.players.find((p) => p.id === s.lastMove?.playerId);
-  const bonus = s.settings.extraRollOnSix && s.lastMove?.dice === 6 && mover && mover.status === 'active';
+  const six = s.settings.extraRollOnSix && s.lastMove?.dice === 6;
+  const reward = s.extraTurn && s.extraTurn === mover?.id; // right answer earned an extra roll
+  const bonus = (six || reward) && mover && mover.status === 'active';
+  s.extraTurn = null;
   if (!bonus) s.turn = nextTurnIndex(s.players, s.turn);
   s.phase = 'AWAIT_ROLL';
   s.pending = null;
@@ -114,7 +122,12 @@ export function roll(state, rng = Math.random, forcedDice) {
   const p = s.players[s.turn];
   if (p.status !== 'active') return state;
 
-  const dice = forcedDice ?? rollDie(rng);
+  let dice = forcedDice ?? rollDie(rng);
+  // "Easy" computer plays gently: when it is far ahead of every human, it rolls twice and keeps the lower number.
+  if (forcedDice == null && p.isBot && s.settings.botLevel === 'easy') {
+    const humans = s.players.filter((x) => !x.isBot).map((x) => x.position);
+    if (humans.length && p.position - Math.max(...humans) > 10) dice = Math.min(dice, rollDie(rng));
+  }
   s.moveNo += 1;
   const id = `m${s.moveNo}`;
   const from = p.position;
@@ -128,17 +141,22 @@ export function roll(state, rng = Math.random, forcedDice) {
     // Only ONE snake/ladder per move. Destinations never chain.
     const snake = SNAKES[mv.landing];
     const ladder = LADDERS[mv.landing];
-    if (snake) {
+    if (snake && p.shield) {
+      // A Vaccine Shield blocks this superbug: the token stays on the square.
+      p.shield = false;
+      p.shieldsUsed += 1;
+      pending = { id, kind: 'shielded', from: mv.landing, to: snake.to, icon: snake.icon, color: snake.color };
+    } else if (snake) {
       jump = 'snake';
       to = snake.to;
       p.snakes += 1;
-      pending = { id, kind: 'snake', from: mv.landing, to, label: snake.label, title: snake.title, icon: snake.icon, fact: snake.fact, color: snake.color };
+      pending = { id, kind: 'snake', from: mv.landing, to, icon: snake.icon, color: snake.color };
     } else if (ladder) {
       jump = 'ladder';
       to = ladder.to;
       p.ladders += 1;
       p.points += LADDER_POINTS;
-      pending = { id, kind: 'ladder', from: mv.landing, to, label: ladder.label, title: ladder.title, icon: ladder.icon, fact: ladder.fact, points: LADDER_POINTS };
+      pending = { id, kind: 'ladder', from: mv.landing, to, icon: ladder.icon, points: LADDER_POINTS };
     } else if (
       quizCellsFor(s.settings).includes(mv.landing) &&
       s.asked < QUESTION_LIMITS[s.settings.questionFrequency]
@@ -180,12 +198,27 @@ export function roll(state, rng = Math.random, forcedDice) {
   return s;
 }
 
+// The current player did not roll in time: they lose this turn and the
+// next active player goes. Their token does not move.
+export function skipTurn(state) {
+  if (state.status !== 'in_progress' || state.phase !== 'AWAIT_ROLL') return state;
+  const s = clone(state);
+  const p = s.players[s.turn];
+  s.moveNo += 1;
+  p.missed = (p.missed || 0) + 1;
+  s.history.push({ id: `m${s.moveNo}`, playerId: p.id, skipped: true, at: Date.now() });
+  s.turn = nextTurnIndex(s.players, s.turn);
+  return s;
+}
+
 // Index (in displayed order) of the correct option.
 export function correctIndex(pending, question) {
   return pending.order.indexOf(question.answer);
 }
 
-export function answerQuiz(state, choice) {
+// A right answer earns a reward card: an extra roll, or a Vaccine Shield that
+// blocks the next snake. A wrong answer costs nothing.
+export function answerQuiz(state, choice, rng = Math.random) {
   const pend = state.pending;
   if (!pend || pend.kind !== 'quiz' || pend.answered || state.phase !== 'AWAIT_ACK') return state;
   const q = getQuestion(pend.questionId, state.settings.language);
@@ -194,12 +227,16 @@ export function answerQuiz(state, choice) {
   const correct = choice === correctIndex(pend, q);
   p.answered += 1;
   let points = 0;
+  let reward = null;
   if (correct) {
     p.correct += 1;
-    points = QUIZ_POINTS;
+    points = s.settings.quizPoints ?? QUIZ_POINTS;
     p.points += points;
+    reward = p.shield || rng() < 0.5 ? 'extra' : 'shield';
+    if (reward === 'shield') p.shield = true;
+    else s.extraTurn = p.id;
   }
-  s.pending.answered = { choice, correct, points };
+  s.pending.answered = { choice, correct, points, reward };
   return s;
 }
 
@@ -241,7 +278,8 @@ export function buildResults(state) {
       correct: p.correct,
       accuracy: p.answered ? Math.round((p.correct / p.answered) * 100) : null,
       snakes: p.snakes,
-      ladders: p.ladders
+      ladders: p.ladders,
+      shieldsUsed: p.shieldsUsed || 0
     };
   });
 }

@@ -70,8 +70,29 @@ export const clearGame = () => set('current', undefined);
 export const saveSeen = (ids) => set('seen', { ids, updatedAt: Date.now() });
 export const loadSeen = async () => ((await get('seen')) || {}).ids || [];
 
-export const savePrefs = (prefs) => set('prefs', prefs);
-export const loadPrefs = () => get('prefs');
+
+// maxLevel: highest level the user can play. completed: highest level finished (drives rewards).
+export const saveProgress = ({ maxLevel, completed }) => set('progress', { maxLevel, completed, updatedAt: Date.now() });
+export const loadProgress = async () => {
+  const p = (await get('progress')) || {};
+  return { maxLevel: p.maxLevel || 1, completed: p.completed || 0 };
+};
+
+// App-level preferences (language, sound, accessibility). Game choices are never stored here.
+export const savePrefs = (prefs) => set('prefs', { ...prefs, updatedAt: Date.now() });
+export const loadPrefs = async () => (await get('prefs')) || null;
+
+// AMR cards seen on this phone.
+export const saveCards = (ids) => set('cards', { ids, updatedAt: Date.now() });
+export const loadCards = async () => ((await get('cards')) || {}).ids || [];
+
+// Daily question and streak.
+export const saveDaily = (d) => set('daily', { ...d, updatedAt: Date.now() });
+export const loadDaily = async () => (await get('daily')) || { last: null, streak: 0, best: 0, correct: null };
+
+// Classroom / health camp scoreboard (kept across games until reset).
+export const saveCamp = (c) => set('camp', { ...c, updatedAt: Date.now() });
+export const loadCamp = async () => (await get('camp')) || { games: 0, teams: {} };
 
 export async function addResult(record) {
   const list = (await get('results')) || [];

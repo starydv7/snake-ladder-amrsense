@@ -1,41 +1,47 @@
 import { Screen } from '../components/Layout.jsx';
+import { t } from '../i18n/index.js';
 
 const OPTIONS = [
-  { n: 1, title: '1 Player', text: 'Play with computer' },
-  { n: 2, title: '2 Players', text: 'You and a friend' },
-  { n: 3, title: '3 Players', text: 'Three-way challenge' },
-  { n: 4, title: '4 Players', text: 'Full group game' }
+  { n: 1, icon: '🤖', k: 'c1' },
+  { n: 2, icon: '👫', k: 'c2' },
+  { n: 3, icon: '👨‍👩‍👦', k: 'c3' },
+  { n: 4, icon: '👨‍👩‍👧‍👦', k: 'c4' }
 ];
 
 export default function PlayerCount({ mode, count, onSelect, onBack, onNext }) {
-  const allowed = mode === 'local' ? [2, 3, 4] : [1, 2, 3, 4];
-  const modeLabel = { single: 'Single player', local: 'Local multiplayer – same device', challenge: 'AMR Learning Challenge' }[mode];
+  const camp = mode === 'camp';
+  const options = mode === 'local' || camp ? OPTIONS.filter((o) => o.n > 1) : OPTIONS;
+  const modeLabel = { local: t('count_sub_local'), challenge: t('count_sub_ch'), camp: t('count_sub_camp') }[mode];
   return (
     <Screen
-      title="How many players are joining?"
-      subtitle={`Game mode: ${modeLabel}`}
+      title={t('count_title')}
+      subtitle={modeLabel}
       step="2/4"
       onBack={onBack}
-      footer={<button className="btn primary big" onClick={onNext}>Continue to player setup</button>}
+      footer={
+        <button className="btn primary big" disabled={!count} onClick={onNext}>
+          {count ? t('count_next') : t('count_choose')}
+        </button>
+      }
     >
       <div className="grid2">
-        {OPTIONS.map((o) => {
-          const ok = allowed.includes(o.n);
-          return (
-            <button
-              key={o.n}
-              disabled={!ok}
-              className={`card tile ${count === o.n ? 'selected' : ''}`}
-              onClick={() => onSelect(o.n)}
-            >
-              <span className="big-num">{o.n}</span>
-              <strong>{o.title}</strong>
-              <small>{ok ? o.text : 'Not for this mode'}</small>
-            </button>
-          );
-        })}
+        {options.map((o, i) => (
+          <button
+            key={o.n}
+            className={`card tile ${count === o.n ? 'selected' : ''}`}
+            style={{ animationDelay: `${i * 0.07}s` }}
+            onClick={() => onSelect(o.n)}
+            aria-pressed={count === o.n}
+          >
+            <span className="tile-icon">{camp ? '🏫' : o.icon}</span>
+            <strong>{camp ? t(`t${o.n}_t`) : t(`${o.k}_t`)}</strong>
+            <small>{camp ? t('team_x') : t(`${o.k}_x`)}</small>
+          </button>
+        ))}
       </div>
-      <p className="note">Players selected: <strong>{count}{count === 1 ? ' + computer' : ''}</strong>. You can customise each player on the next screen.</p>
+      <p className="note">
+        {count ? `${count === 1 ? t('count_note_bot') : t('count_note_n', { n: count })} ${t('count_note_more')}` : t('count_none')}
+      </p>
     </Screen>
   );
 }

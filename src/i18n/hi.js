@@ -1,0 +1,108 @@
+// Hindi UI text. Draft translation: have a native speaker review before release.
+export default {
+  back: 'वापस', step: 'चरण {cur}/{total}', continue: 'आगे बढ़ें', loading: 'लोड हो रहा है…', close: 'बंद करें', listen: '🔊 सुनें',
+  locked: 'बंद', start: 'शुरू',
+
+  lang_title: 'अपनी भाषा चुनें', lang_sub: 'आप इसे बाद में सेटिंग्स में बदल सकते हैं',
+
+  home_kicker: 'AMRSENSE', home_title: 'जागरूकता खेल', home_sub: 'साँप-सीढ़ी · खेलो, सीखो और AMR रोको',
+  feat_q: '200 AMR सवाल', feat_p: '1–4 खिलाड़ी', feat_off: 'बिना इंटरनेट चलता है',
+  resume_title: 'खेल जारी है', resume_info: '{n} खिलाड़ी · {name} की बारी', resume_btn: '▶ खेल जारी रखें', resume_discard: 'सेव किया खेल हटाएँ',
+  play_now: '▶  अभी खेलें', new_game: '✨ नया खेल शुरू करें', play_note: 'खिलाड़ी, अवतार और रंग आप चुनें',
+  quick_title: '⚡ झटपट खेल · एक टैप', quick_2p: '2 खिलाड़ी', quick_bot: 'कंप्यूटर से',
+  daily_title: 'आज का AMR सवाल', daily_done: 'आज का हो गया। कल फिर आइए!', daily_go: 'जवाब दें',
+  streak: '🔥 लगातार {n} दिन', streak_none: '🔥 अपनी लड़ी शुरू करें', streak_best: 'सबसे अच्छा {n}',
+  nav_cards: 'AMR कार्ड', nav_settings: 'सेटिंग्स', cards_count: '{n}/{total}',
+  daily_correct: 'सही! 🔥 लगातार {n} दिन', daily_wrong: 'सही नहीं, पर आपकी लड़ी जारी है! 🔥 {n}',
+
+  quiz_cpu: 'कंप्यूटर सोच रहा है…', quiz_correct: 'सही! +{points} अंक', quiz_wrong: 'सही नहीं। कोई सज़ा नहीं, सीखते रहिए!',
+  reward_extra: '🎲 इनाम कार्ड: एक और बारी!', reward_shield: '🛡️ इनाम कार्ड: वैक्सीन ढाल! यह अगले सुपरबग के काटने से बचाएगी।',
+
+  snake_chip: 'सुपरबग ने काटा · {from} → {to}', snake_btn: 'समझ गया', lesson: 'AMR सीख',
+  ladder_chip: 'अच्छी आदत · {from} → {to}', ladder_lesson: 'AMR सीख · +{points} अंक', ladder_btn: 'बढ़िया',
+  shield_chip: 'वैक्सीन ढाल', shield_title: 'ढाल ने बचा लिया!', shield_text: '{name} की वैक्सीन ढाल ने खाने {from} पर सुपरबग को रोक दिया। नीचे नहीं फिसले!', shield_btn: 'शानदार!',
+  finish_title: '{name} 100 पर पहुँचे!', finish_text: 'स्थान {rank} पर पूरा किया। बोनस +{bonus} अंक।',
+
+  st_turn: '{name} की बारी', st_rolling: '{name} पासा फेंक रहे हैं…', st_rolled: '{name} का {n} आया', st_cpu: 'कंप्यूटर खेल रहा है…', st_tap: '{name}, पासे पर टैप करें!',
+  dice_tap: 'टैप · {s} से.', dice_rolling: 'घूम रहा है…', dice_moving: 'चल रहा है…', dice_cpu: 'कंप्यूटर…', dice_paused: 'रुका है', dice_wait: 'रुकें',
+  toast_exact: '100 तक पहुँचने के लिए सही अंक चाहिए', toast_timeout: '⏰ समय खत्म! {name} की बारी चली गई', toast_extra: '🎲 {name} को एक और बारी!',
+  fx_snake: '🐍 सुपरबग ने काटा!', fx_ladder: '🪜 ऊपर चढ़ो!', fx_shield: '🛡️ बच गए!',
+  roll_pop: '{name} का अंक', sq: 'खाना {n}', pts: '{n} अंक', level_n: 'लेवल {n}', shield_have: '🛡️',
+  paused_title: 'खेल रुका है', paused_text: 'आपका खेल सेव है। बारी का टाइमर रुका है।', resume: '▶ जारी रखें',
+  sound_on: '🔊 आवाज़ चालू', sound_off: '🔇 आवाज़ बंद', music_on: '🎵 संगीत चालू', music_off: '🎵 संगीत बंद', save_exit: '💾 सेव करें और बाहर जाएँ',
+  tut1_t: 'पासे पर टैप करें', tut1_b: 'अपनी बारी पर पासे पर टैप करें। आपके पास 15 सेकंड हैं, नहीं तो बारी अगले खिलाड़ी को चली जाएगी।',
+  tut2_t: 'नीले ? वाले खाने', tut2_b: 'नीले ? पर रुकें तो AMR सवाल आएगा। सही जवाब पर इनाम कार्ड मिलेगा: एक और बारी या वैक्सीन ढाल।',
+  tut3_t: 'साँप और सीढ़ी', tut3_b: 'साँप सुपरबग हैं जो नीचे खींचते हैं। सीढ़ियाँ अच्छी आदतें हैं जो ऊपर ले जाती हैं।',
+  tut_next: 'आगे', tut_go: 'चलो खेलें!',
+
+  mode_title: 'आप कैसे खेलना चाहते हैं?', mode_sub: 'एक विकल्प पर टैप करें', mode_choose: 'खेलने का तरीका चुनें',
+  mode_single_t: 'कंप्यूटर के साथ खेलें', mode_single_b: 'अकेले', mode_single_x: 'आप बनाम कंप्यूटर। आप तय करें वह कितना तेज़ हो।',
+  mode_local_t: 'दोस्तों और परिवार के साथ', mode_local_b: '2–4', mode_local_x: 'एक ही फ़ोन पर बारी-बारी खेलें। 2, 3 या 4 खिलाड़ी चुनें।',
+  mode_ch_t: 'AMR सीखने की चुनौती', mode_ch_b: 'सीखें', mode_ch_x: 'ज़्यादा AMR सवाल। अकेले कंप्यूटर से या 4 खिलाड़ियों तक।',
+  mode_camp_t: 'कक्षा / स्वास्थ्य शिविर', mode_camp_b: 'टीमें', mode_camp_x: 'शिक्षक या स्वास्थ्य कर्मी 2–4 टीमों के साथ समूह खेल चलाएँ। स्कोरबोर्ड कई खेलों का स्कोर रखता है।',
+
+  count_title: 'कौन खेल रहा है?', count_sub_local: 'दोस्त और परिवार – एक ही फ़ोन', count_sub_ch: 'AMR सीखने की चुनौती', count_sub_camp: 'कक्षा / स्वास्थ्य शिविर',
+  c1_t: 'मैं बनाम कंप्यूटर', c1_x: 'एक खिलाड़ी + कंप्यूटर', c2_t: '2 खिलाड़ी', c2_x: 'आप और एक दोस्त', c3_t: '3 खिलाड़ी', c3_x: 'तीन लोगों का मुकाबला', c4_t: '4 खिलाड़ी', c4_x: 'पूरा समूह',
+  t2_t: '2 टीमें', t3_t: '3 टीमें', t4_t: '4 टीमें', team_x: 'टीमें बारी-बारी खेलें',
+  count_next: 'खिलाड़ी बनाने के लिए आगे', count_choose: 'खिलाड़ियों की संख्या चुनें',
+  count_note_bot: 'आप कंप्यूटर के साथ खेलेंगे।', count_note_n: '{n} खिलाड़ी यह फ़ोन बाँटेंगे।', count_note_more: 'आगे हर खिलाड़ी अवतार और रंग चुनेगा।', count_none: 'अभी कुछ नहीं चुना। किसी कार्ड पर टैप करें।',
+
+  setup_title: 'अपने खिलाड़ी बनाएँ', setup_sub: 'हर खिलाड़ी पहले अवतार, फिर रंग चुने', setup_next: 'सेटिंग्स के लिए आगे', setup_ready: '{total} में से {ready} तैयार · अवतार और रंग चुनें',
+  name_ph: '{name} (नाम ज़रूरी नहीं)', ready_ok: '✔ तैयार', step1: 'चरण 1 · अवतार चुनें', step2: 'चरण 2 · गोटी का रंग चुनें',
+  colour_is: 'रंग: {c}', colour_taken: '✕ वाले रंग दूसरे खिलाड़ी ने ले लिए हैं।', taken: 'लिया जा चुका',
+  bot_title: 'कंप्यूटर खिलाड़ी', bot_sub: 'इसका रूप भी आप चुनें',
+  grp_kids: 'लड़कियाँ और लड़के', grp_adults: 'महिलाएँ और पुरुष', grp_heroes: 'स्वास्थ्य के हीरो', grp_animals: 'जानवर', grp_rewards: 'इनाम',
+  unlock_at: 'लेवल {n} पूरा करें', player_n: 'खिलाड़ी {n}', team_n: 'टीम {n}', computer: 'कंप्यूटर',
+  col_red: 'लाल', col_blue: 'नीला', col_yellow: 'पीला', col_green: 'हरा', col_purple: 'बैंगनी', col_orange: 'नारंगी', col_pink: 'गुलाबी', col_teal: 'फ़िरोज़ी',
+
+  gs_title: 'अपना खेल सजाएँ', gs_sub: 'लेवल और खेलने का तरीका चुनें', gs_start: '🚀 लेवल {n} शुरू करें', gs_level: 'लेवल', gs_level_hint: '{tag}। अगला लेवल खोलने के लिए यह लेवल पूरा करें।',
+  gs_bot: 'कंप्यूटर की ताकत', bot_easy: 'आसान', bot_easy_x: 'नरमी से खेलता है', bot_med: 'मध्यम', bot_med_x: 'कभी-कभी गलत', bot_hard: 'कठिन', bot_hard_x: 'ज़्यादातर सही',
+  gs_freq: 'AMR सवाल कितने', fq_light: 'कम', fq_light_x: '5 सवाल', fq_std: 'सामान्य', fq_std_x: '10 सवाल', fq_learn: 'सीखना', fq_learn_x: '20 सवाल',
+  gs_dur: 'खेल की अवधि', du_quick: 'झटपट', du_quick_x: 'पहला 100 पर जीते', du_std: 'सामान्य', du_std_x: 'आधे खिलाड़ी पूरा करें', du_ext: 'लंबा', du_ext_x: 'पूरी रैंकिंग',
+  gs_rule: 'जीत का नियम', ru_exact: 'ठीक 100', ru_exact_x: 'पूरा करने के लिए सही अंक', ru_bounce: 'उछलकर वापस', ru_bounce_x: '100 से आगे गए तो वापस',
+  gs_six: 'छह पर एक और बारी', six_off: 'बंद', six_off_x: 'आसान', six_on: 'चालू', six_on_x: 'पारंपरिक',
+
+  lv1_name: 'शुरुआती', lv1_tag: 'एंटीबायोटिक, कीटाणु और सफ़ाई की बुनियादी बातें',
+  lv2_name: 'खोजी', lv2_tag: 'डॉक्टर, टीके और रोज़ के फ़ैसले',
+  lv3_name: 'विशेषज्ञ', lv3_tag: 'रेज़िस्टेंस, वन हेल्थ और पर्यावरण',
+  lv4_name: 'AMR चैंपियन', lv4_tag: 'सबसे कठिन AMR सवाल',
+
+  as_title: 'सेटिंग्स', as_sub: 'भाषा, आवाज़ और सुविधा', as_lang: 'भाषा',
+  as_sound: 'आवाज़ें', as_sound_x: 'पासा, साँप, सीढ़ी', as_music: 'संगीत', as_music_x: 'हल्का पृष्ठभूमि संगीत',
+  as_haptics: 'कंपन (वाइब्रेशन)', as_haptics_x: 'पासे और साँप के काटने को महसूस करें', as_read: 'पढ़कर सुनाएँ', as_read_x: 'सवाल और जानकारी पढ़कर सुनाई जाएगी',
+  as_read_missing: 'इस फ़ोन में अभी {lang} आवाज़ नहीं है। Android सेटिंग्स → Text-to-speech में जोड़ें।',
+  as_shake: 'हिलाकर पासा फेंकें', as_shake_x: 'फ़ोन हिलाने से पासा घूमेगा',
+  as_text: 'अक्षरों का आकार', tx_normal: 'सामान्य', tx_large: 'बड़ा', tx_xl: 'बहुत बड़ा',
+  as_shapes: 'रंग-अंधता के लिए आकार', as_shapes_x: 'हर गोटी पर एक आकार दिखाएँ', as_motion: 'कम एनिमेशन', as_motion_x: 'धीमे फ़ोन या चक्कर आने पर',
+  as_easy: 'आसान मोड', as_easy_x: 'बड़े अक्षर और पढ़कर सुनाना, एक टैप में', as_easy_btn: '👵 आसान मोड चालू करें',
+  as_style: 'स्टाइल', as_dice: 'पासा', as_board: 'बोर्ड',
+  dice_classic: 'साधारण', dice_gold: 'सोना', dice_emerald: 'पन्ना', dice_royal: 'शाही',
+  board_classic: 'साधारण', board_festival: 'त्योहार', board_night: 'रात', board_royal: 'शाही',
+  as_note: 'यह खेल AMR जागरूकता के लिए है। हमेशा अपने डॉक्टर की सलाह मानें।',
+
+  cards_title: 'AMR कार्ड', cards_sub: '{total} में से {n} मिले। साँप और सीढ़ी पर रुककर कार्ड जमा करें।', card_locked: 'अभी नहीं मिला',
+  card_snake: 'सुपरबग', card_ladder: 'अच्छी आदत', card_new: '🃏 नया AMR कार्ड!',
+
+  res_title: 'लेवल {n} पूरा!', res_wins: '{name} जीते', res_unlocked: 'लेवल {n} · {name} खुल गया! कठिन AMR सवाल, ज़्यादा अंक।', res_all: 'आपने सारे लेवल पूरे कर लिए। आप AMR चैंपियन हैं!',
+  res_reached: '100 पर पहुँचे', res_stopped: '{n} पर रुके', res_knowledge: '🧠 ज्ञान: {a} में से {c} सही ({p}%)', res_noq: '🧠 कोई सवाल नहीं आया',
+  res_note: 'खेल के अंक मज़े के लिए हैं। ज्ञान का प्रतिशत बताता है कि AMR सवालों के जवाब कितने सही दिए।',
+  res_next: '{icon} अगला: लेवल {n} · {name}', res_home: '🏠 होम', res_replay: '🔁 लेवल दोबारा', res_share: '📤 WhatsApp पर भेजें', res_cert: '📜 प्रमाणपत्र',
+  res_new: '🎁 नया खुला!', rw_avatar: 'अवतार: {name}', rw_dice: 'पासा: {name}', rw_board: 'बोर्ड: {name}',
+  camp_board: '🏫 शिविर स्कोरबोर्ड', camp_games: '{n} खेल हुए', camp_wins: '{n} जीत', camp_pts: '{n} अंक', camp_reset: 'स्कोरबोर्ड साफ़ करें',
+  share_text: '{name} ने AMRsense जागरूकता खेल का लेवल {n} जीता! 🧠 {a} में से {c} AMR जवाब सही। खेलो, सीखो और AMR रोको।',
+  share_text_noq: '{name} ने AMRsense जागरूकता खेल का लेवल {n} जीता! खेलो, सीखो और AMR रोको।',
+  sc_won: '{name} जीते!', sc_amr: 'AMR जवाब: {a} में से {c} सही', sc_tag: 'खेलो · सीखो · AMR रोको',
+  cert_title: 'उपलब्धि प्रमाणपत्र', cert_given: 'यह प्रमाणपत्र गर्व के साथ दिया जाता है', cert_for: 'AMRsense जागरूकता खेल के सभी 4 लेवल पूरे करके बने', cert_champ: 'AMR चैंपियन', cert_date: 'तारीख: {d}',
+  share_fail: 'भेज नहीं पाए। तस्वीर सेव कर दी गई है।',
+
+  ach_champion: 'खेल चैंपियन', ach_ladder: 'सीढ़ी चढ़ने वाले', ach_survivor: 'साँप से बचने वाले', ach_shield: 'ढाल के हीरो', ach_learner: 'जिज्ञासु सीखने वाले', ach_master: 'AMR क्विज़ मास्टर', ach_perfect: 'पूरे अंक',
+
+  mascot_good: 'डॉ. ढाल', mascot_bad: 'सुपरबग',
+
+  av_girl: 'लड़की', av_boy: 'लड़का', av_child: 'बच्चा', av_student_girl: 'छात्रा', av_student_boy: 'छात्र',
+  av_woman: 'महिला', av_man: 'पुरुष', av_hijab: 'दुपट्टे वाली महिला', av_turban: 'पगड़ी वाले पुरुष', av_person: 'व्यक्ति', av_grandma: 'दादी', av_grandpa: 'दादा',
+  av_doctor_w: 'डॉक्टर (महिला)', av_doctor_m: 'डॉक्टर (पुरुष)', av_scientist: 'वैज्ञानिक', av_farmer_w: 'किसान (महिला)', av_farmer_m: 'किसान (पुरुष)', av_teacher: 'शिक्षिका', av_heroine: 'सुपर हीरोइन', av_hero: 'सुपरहीरो',
+  av_tiger: 'बाघ', av_lion: 'शेर', av_panda: 'पांडा', av_elephant: 'हाथी', av_peacock: 'मोर', av_cow: 'गाय',
+  av_robot: 'रोबोट', av_alien: 'एलियन', av_cyborg: 'साइबॉर्ग', av_ufo: 'अंतरिक्ष यान',
+  av_asha: 'आशा कार्यकर्ता', av_vet: 'पशु डॉक्टर', av_champion: 'AMR चैंपियन'
+};

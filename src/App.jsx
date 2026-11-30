@@ -6,131 +6,339 @@ import PlayerSetup from './screens/PlayerSetup.jsx';
 import GameSettings from './screens/GameSettings.jsx';
 import GameBoard from './screens/GameBoard.jsx';
 import GameResults from './screens/GameResults.jsx';
+import { LanguageScreen, AppSettings, CardsScreen, DailySheet, todayKey } from './screens/AppScreens.jsx';
 import { createGame, buildResults, DEFAULT_SETTINGS } from './engine/GameEngine.js';
-import { loadGame, saveGame, clearGame, loadPrefs, savePrefs, addResult, loadSeen } from './services/GameStorage.js';
-import { setSoundEnabled } from './services/sound.js';
-import { BOT_AVATAR, COLOR_KEYS, defaultHumans, defaultName } from './theme.js';
+import {
+  loadGame, saveGame, clearGame, addResult, loadSeen, loadProgress, saveProgress,
+  loadPrefs, savePrefs, loadCards, saveCards, loadDaily, saveDaily, loadCamp, saveCamp
+} from './services/GameStorage.js';
+import { setSoundEnabled, setMusicEnabled } from './services/sound.js';
+import { setHapticsEnabled } from './services/haptics.js';
+import { stopSpeaking } from './services/speech.js';
+import { emptyPlayers } from './theme.js';
+import { normalizeAvatar } from './art/avatars.js';
+import { applyLevel, MAX_LEVEL } from './data/levels.js';
+import { REWARDS } from './data/rewards.js';
+import { CARD_IDS } from './data/board.js';
+import { setLang, t } from './i18n/index.js';
 
-function buildPlayers(humans, count) {
-  const list = humans.slice(0, count).map((h, i) => ({
-    name: h.name.trim() || defaultName(i),
-    avatar: h.avatar,
-    color: h.color
+// App-level preferences. Language starts empty so the user picks it on first launch.
+const DEFAULT_PREFS = {
+  language: null, sound: true, music: true, haptics: true, readAloud: false, shakeToRoll: false,
+  textSize: 'normal', shapes: false, reduceMotion: false, diceSkin: 'gold', boardTheme: 'classic', tutorialDone: false, goldDice: true
+};
+
+// Builds the player list exactly from what the user chose. Nothing is assigned automatically
+// except a default name ("Player 1" / "Team 1") when the name box is left empty.
+function buildPlayers(players, count, bot, mode) {
+  const nameKey = mode === 'camp' ? 'team_n' : 'player_n';
+  const list = players.slice(0, count).map((p, i) => ({
+    name: p.name.trim() || t(nameKey, { n: i + 1 }),
+    avatar: p.avatar,
+    color: p.color
   }));
-  // Duplicate names get a number so players are never confused.
   const seen = {};
   list.forEach((p) => {
     const k = p.name.toLowerCase();
     seen[k] = (seen[k] || 0) + 1;
     if (seen[k] > 1) p.name = `${p.name.slice(0, 12)} (${seen[k]})`;
   });
-  if (count === 1) {
-    const color = COLOR_KEYS.find((c) => !list.some((p) => p.color === c));
-    list.push({ name: 'Computer', avatar: BOT_AVATAR, color, isBot: true });
-  }
+  if (count === 1) list.push({ name: t('computer'), avatar: bot.avatar, color: bot.color, isBot: true });
   return list;
 }
 
+// Saved games from older versions stored emoji avatars and had no shield fields.
+function migrate(g) {
+  if (!g) return g;
+  g.players.forEach((p) => {
+    p.avatar = normalizeAvatar(p.avatar);
+    p.shield = !!p.shield;
+    p.shieldsUsed = p.shieldsUsed || 0;
+  });
+  if (g.pending && (g.pending.kind === 'snake' || g.pending.kind === 'ladder') && g.pending.from == null) g.pending = null;
+  g.extraTurn = g.extraTurn || null;
+  return g;
+}
+
+const emptyBot = () => ({ avatar: null, color: null });
+
 export default function App() {
   const [screen, setScreen] = useState('loading');
-  const [mode, setMode] = useState('single');
-  const [count, setCount] = useState(1);
-  const [humans, setHumans] = useState(defaultHumans());
+  const [prefs, setPrefsState] = useState(DEFAULT_PREFS);
+  const [mode, setMode] = useState(null);
+  const [count, setCount] = useState(null);
+  const [players, setPlayers] = useState(emptyPlayers);
+  const [bot, setBot] = useState(emptyBot);
   const [settings, setSettings] = useState(DEFAULT_SETTINGS);
   const [game, setGame] = useState(null);
   const [saved, setSaved] = useState(null);
   const [results, setResults] = useState([]);
+  const [progress, setProgress] = useState({ maxLevel: 1, completed: 0 });
+  const [newRewards, setNewRewards] = useState([]);
+  const [cards, setCards] = useState([]);
+  const [daily, setDaily] = useState({ last: null, streak: 0, best: 0 });
+  const [dailyOpen, setDailyOpen] = useState(false);
+  const [camp, setCamp] = useState({ games: 0, teams: {} });
+  const [notice, setNotice] = useState(null);
+  const [langReturn, setLangReturn] = useState('home');
+
+  setLang(prefs.language || 'en');
 
   useEffect(() => {
-    (async () => {
-      const [g, prefs] = await Promise.all([loadGame(), loadPrefs()]);
-      if (prefs) {
-        if (prefs.humans) setHumans(prefs.humans);
-        if (prefs.settings) setSettings({ ...DEFAULT_SETTINGS, ...prefs.settings });
-      }
-      if (g && g.status === 'in_progress') setSaved(g);
-      setScreen('home');
-    })();
+    Promise.all([loadGame(), loadProgress(), loadPrefs(), loadCards(), loadDaily(), loadCamp()]).then(([g, prog, p, c, d, cp]) => {
+      if (g && g.status === 'in_progress') setSaved(migrate(g));
+      setProgress(prog);
+      const merged = { ...DEFAULT_PREFS, ...(p || {}) };
+      // Earlier test builds saved the white dice; the gold dice is now the default.
+      if (!p?.goldDice) { merged.diceSkin = 'gold'; merged.goldDice = true; }
+      setPrefsState(merged);
+      setCards(c);
+      setDaily(d);
+      setCamp(cp);
+      setScreen(merged.language ? 'home' : 'language');
+    });
   }, []);
 
-  useEffect(() => { setSoundEnabled(settings.sound); }, [settings.sound]);
+  // Apply preferences to the services and the page.
+  useEffect(() => {
+    setSoundEnabled(prefs.sound);
+    setMusicEnabled(prefs.music);
+    setHapticsEnabled(prefs.haptics);
+    if (!prefs.readAloud) stopSpeaking();
+    document.documentElement.dataset.text = prefs.textSize;
+    document.documentElement.dataset.motion = prefs.reduceMotion ? 'reduce' : 'full';
+  }, [prefs]);
 
-  const selectMode = (m) => {
-    setMode(m);
-    if (m === 'single') setCount(1);
-    else if (m === 'local') setCount((c) => (c < 2 ? 2 : c));
-    setSettings((s) => ({ ...s, questionFrequency: m === 'challenge' ? 'learning' : s.questionFrequency === 'learning' && mode === 'challenge' ? 'standard' : s.questionFrequency }));
+  const setPrefs = useCallback((p) => {
+    const { updatedAt, ...clean } = p; // eslint-disable-line no-unused-vars
+    setPrefsState(clean);
+    savePrefs(clean);
+  }, []);
+
+  const showNotice = (text) => {
+    setNotice(text);
+    setTimeout(() => setNotice(null), 2600);
   };
 
-  const afterMode = () => (mode === 'single' ? setScreen('setup') : setScreen('count'));
+  // Every new game starts with nothing chosen.
+  const startSetup = () => {
+    setMode(null);
+    setCount(null);
+    setPlayers(emptyPlayers());
+    setBot(emptyBot());
+    setSettings({ ...DEFAULT_SETTINGS, level: progress.maxLevel });
+    setScreen('mode');
+  };
 
-  const startGame = useCallback(async () => {
+  const selectMode = (m) => {
+    if (m === mode) return;
+    setMode(m);
+    setCount(m === 'single' ? 1 : null); // "Play vs Computer" means one player + computer
+    setSettings((s) => ({ ...s, questionFrequency: m === 'challenge' ? 'learning' : DEFAULT_SETTINGS.questionFrequency }));
+  };
+
+  const afterMode = () => setScreen(mode === 'single' ? 'setup' : 'count');
+
+  const launch = useCallback(async (gameMode, gameSettings, list) => {
     const seen = await loadSeen();
-    const g = createGame({ mode, settings, players: buildPlayers(humans, count), seen });
+    const g = createGame({ mode: gameMode, settings: applyLevel(gameSettings), players: list, seen });
     await saveGame(g);
-    savePrefs({ humans, settings });
     setSaved(null);
+    setNewRewards([]);
     setGame(g);
     setScreen('board');
-  }, [mode, settings, humans, count]);
+  }, []);
+
+  const startGame = () => launch(mode, settings, buildPlayers(players, count, bot, mode));
+
+  // One tap: ready-made players and the highest unlocked level.
+  const quickPlay = (kind) => {
+    const list = kind === 'bot'
+      ? [{ name: t('player_n', { n: 1 }), avatar: 'child', color: 'orange' }, { name: t('computer'), avatar: 'robot', color: 'teal', isBot: true }]
+      : [{ name: t('player_n', { n: 1 }), avatar: 'girl', color: 'red' }, { name: t('player_n', { n: 2 }), avatar: 'boy', color: 'blue' }];
+    launch(kind === 'bot' ? 'single' : 'local', { ...DEFAULT_SETTINGS, level: progress.maxLevel }, list);
+  };
 
   const finishGame = useCallback(async (g) => {
     const r = buildResults(g);
     setResults(r);
     setGame(g);
     await clearGame();
+    const level = g.settings.level || 1;
+    // Finishing a level unlocks the next level, plus that level's rewards the first time.
+    setProgress((p) => {
+      const rewards = [];
+      for (let l = p.completed + 1; l <= level; l++) rewards.push(...(REWARDS[l] || []));
+      setNewRewards(rewards);
+      const v = { maxLevel: Math.max(p.maxLevel, Math.min(MAX_LEVEL, level + 1)), completed: Math.max(p.completed, level) };
+      saveProgress(v);
+      return v;
+    });
+    if (g.mode === 'camp') {
+      setCamp((c) => {
+        const teams = { ...c.teams };
+        r.forEach((x) => {
+          const cur = teams[x.name] || { wins: 0, points: 0 };
+          teams[x.name] = { ...cur, avatar: x.avatar, color: x.color, wins: cur.wins + (x.rank === 1 ? 1 : 0), points: cur.points + x.points };
+        });
+        const v = { games: c.games + 1, teams };
+        saveCamp(v);
+        return v;
+      });
+    }
     await addResult({ gameId: g.id, mode: g.mode, date: Date.now(), settings: g.settings, ranking: r });
     setScreen('results');
   }, []);
 
   const exitToHome = () => {
-    // Game state is already saved on every move; reload it for the Resume button.
-    loadGame().then((g) => setSaved(g && g.status === 'in_progress' ? g : null));
+    loadGame().then((g) => setSaved(g && g.status === 'in_progress' ? migrate(g) : null));
     setScreen('home');
   };
 
   const resume = () => { setGame(saved); setScreen('board'); };
   const discard = async () => { await clearGame(); setSaved(null); };
 
-  const replay = async () => {
-    const players = game.players.map((p) => ({ name: p.name, avatar: p.avatar, color: p.color, isBot: p.isBot }));
-    const seen = await loadSeen();
-    const g = createGame({ mode: game.mode, settings: game.settings, players, seen });
-    saveGame(g);
-    setGame(g);
-    setScreen('board');
+  // Replay or next level keeps the same players the user created.
+  const playLevel = (level) => {
+    const same = game.players.map((p) => ({ name: p.name, avatar: p.avatar, color: p.color, isBot: p.isBot }));
+    launch(game.mode, { ...game.settings, level }, same);
+  };
+  const replay = () => playLevel(game.settings.level || 1);
+  const nextLevel = () => playLevel(Math.min(MAX_LEVEL, (game.settings.level || 1) + 1));
+
+  const addCard = useCallback((id) => {
+    setCards((c) => {
+      if (c.includes(id)) return c;
+      const v = [...c, id];
+      saveCards(v);
+      return v;
+    });
+  }, []);
+
+  const resetCamp = () => {
+    if (!window.confirm(t('camp_reset'))) return;
+    const v = { games: 0, teams: {} };
+    setCamp(v);
+    saveCamp(v);
   };
 
+  const pickLanguage = (l) => {
+    setPrefs({ ...prefs, language: l });
+    setScreen(langReturn);
+  };
+
+  let view = null;
   switch (screen) {
     case 'loading':
-      return <div className="screen center">Loading…</div>;
+      view = <div className="screen center">…</div>;
+      break;
+    case 'language':
+      view = <LanguageScreen value={prefs.language} onPick={pickLanguage} onBack={prefs.language ? () => setScreen(langReturn) : null} />;
+      break;
     case 'home':
-      return <GameHome saved={saved} onPlay={() => setScreen('mode')} onResume={resume} onDiscard={discard} />;
-    case 'mode':
-      return <GameMode value={mode} onSelect={selectMode} onBack={() => setScreen('home')} onNext={afterMode} />;
-    case 'count':
-      return (
-        <PlayerCount mode={mode} count={count} onSelect={setCount} onBack={() => setScreen('mode')} onNext={() => setScreen('setup')} />
+      view = (
+        <>
+          <GameHome
+            saved={saved}
+            onPlay={startSetup}
+            onQuick={quickPlay}
+            onResume={resume}
+            onDiscard={discard}
+            daily={daily}
+            dailyDone={daily.last === todayKey()}
+            onDaily={() => setDailyOpen(true)}
+            cardsCount={cards.length}
+            cardsTotal={CARD_IDS.length}
+            onCards={() => setScreen('cards')}
+            onSettings={() => setScreen('appsettings')}
+          />
+          {dailyOpen && (
+            <DailySheet
+              daily={daily}
+              readAloud={prefs.readAloud}
+              onAnswered={(d) => { setDaily(d); saveDaily(d); }}
+              onClose={() => setDailyOpen(false)}
+            />
+          )}
+        </>
       );
+      break;
+    case 'appsettings':
+      view = (
+        <AppSettings
+          prefs={prefs}
+          setPrefs={setPrefs}
+          completed={progress.completed}
+          onLanguage={() => { setLangReturn('appsettings'); setScreen('language'); }}
+          onBack={() => setScreen('home')}
+        />
+      );
+      break;
+    case 'cards':
+      view = <CardsScreen collected={cards} onBack={() => setScreen('home')} />;
+      break;
+    case 'mode':
+      view = <GameMode value={mode} onSelect={selectMode} onBack={() => setScreen('home')} onNext={afterMode} />;
+      break;
+    case 'count':
+      view = <PlayerCount mode={mode} count={count} onSelect={setCount} onBack={() => setScreen('mode')} onNext={() => setScreen('setup')} />;
+      break;
     case 'setup':
-      return (
+      view = (
         <PlayerSetup
-          humans={humans}
+          players={players}
           count={count}
-          onChange={setHumans}
+          bot={bot}
+          mode={mode}
+          completed={progress.completed}
+          onChange={setPlayers}
+          onBotChange={setBot}
           onBack={() => setScreen(mode === 'single' ? 'mode' : 'count')}
           onNext={() => setScreen('settings')}
         />
       );
+      break;
     case 'settings':
-      return (
-        <GameSettings settings={settings} hasBot={count === 1} onChange={setSettings} onBack={() => setScreen('setup')} onStart={startGame} />
-      );
+      view = <GameSettings settings={settings} unlocked={progress.maxLevel} hasBot={count === 1} onChange={setSettings} onBack={() => setScreen('setup')} onStart={startGame} />;
+      break;
     case 'board':
-      return <GameBoard key={game.id} initial={game} onGameOver={finishGame} onExit={exitToHome} />;
+      view = (
+        <GameBoard
+          key={game.id}
+          initial={game}
+          onGameOver={finishGame}
+          onExit={exitToHome}
+          prefs={prefs}
+          setPrefs={setPrefs}
+          cards={cards}
+          onCard={addCard}
+        />
+      );
+      break;
     case 'results':
-      return <GameResults results={results} onReplay={replay} onHome={() => { setSaved(null); setScreen('home'); }} />;
+      view = (
+        <GameResults
+          results={results}
+          level={game.settings.level || 1}
+          mode={game.mode}
+          newRewards={newRewards}
+          camp={camp}
+          onResetCamp={resetCamp}
+          onReplay={replay}
+          onNextLevel={nextLevel}
+          onHome={() => { setSaved(null); setScreen('home'); }}
+          onNotice={showNotice}
+        />
+      );
+      break;
     default:
-      return null;
+      view = null;
   }
+
+  return (
+    <>
+      {view}
+      {notice && <div className="app-notice">{notice}</div>}
+    </>
+  );
 }

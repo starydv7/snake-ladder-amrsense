@@ -2,7 +2,7 @@ import { QUESTIONS, CATEGORIES } from '../data/questions.js';
 
 export const QUESTION_LIMITS = { light: 5, standard: 10, learning: 20 };
 
-const DIFFICULTY_RANGE = { easy: [1, 1], normal: [1, 2], hard: [2, 3] };
+const DIFFICULTY_RANGE = { easy: [1, 1], normal: [1, 2], hard: [2, 3], expert: [3, 3] };
 
 export function getQuestion(id, language = 'en') {
   const raw = QUESTIONS.find((q) => q.id === id);
@@ -11,7 +11,7 @@ export function getQuestion(id, language = 'en') {
   return {
     id: raw.id,
     category: raw.category,
-    categoryInfo: CATEGORIES[raw.category],
+    categoryInfo: { icon: CATEGORIES[raw.category].icon, label: CATEGORIES[raw.category][language] || CATEGORIES[raw.category].en },
     difficulty: raw.difficulty,
     answer: raw.answer,
     q: t.q,
