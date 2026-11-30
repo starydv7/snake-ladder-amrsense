@@ -13,7 +13,7 @@ export default function GameMode({ value, onSelect, onBack, onNext }) {
     <Screen
       title={t('mode_title')}
       subtitle={t('mode_sub')}
-      step="1/4"
+      step="2/5"
       onBack={onBack}
       footer={
         <button className="btn primary big" disabled={!value} onClick={onNext}>

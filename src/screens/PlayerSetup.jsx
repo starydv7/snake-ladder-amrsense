@@ -86,7 +86,7 @@ export default function PlayerSetup({ players, count, bot, mode, completed, onCh
     <Screen
       title={t('setup_title')}
       subtitle={t('setup_sub')}
-      step="3/4"
+      step="4/5"
       onBack={onBack}
       footer={
         <button className="btn primary big" disabled={!allReady} onClick={onNext}>

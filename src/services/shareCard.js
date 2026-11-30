@@ -8,6 +8,7 @@ import { COLORS } from '../theme.js';
 import { levelInfo } from '../data/levels.js';
 import { t } from '../i18n/index.js';
 import { SHARE_URL } from '../config.js';
+import { embedded, request } from './host.js';
 
 const FONT = "'Segoe UI', Roboto, 'Noto Sans Devanagari', 'Noto Sans Kannada', sans-serif";
 
@@ -220,6 +221,12 @@ export async function drawCertificate(player, date = new Date()) {
 export async function shareCanvas(canvas, filename, text) {
   const dataUrl = canvas.toDataURL('image/png');
   const fullText = SHARE_URL ? `${text}\n${SHARE_URL}` : text;
+  if (embedded) {
+    // Inside the AMRsense app: the app opens the share sheet (WhatsApp etc.).
+    const r = await request('share', { dataUrl, filename, text: fullText }, 120000);
+    if (r === 'shared' || r === 'cancelled') return r;
+    throw new Error('share failed');
+  }
   if (Capacitor.isNativePlatform()) {
     const saved = await Filesystem.writeFile({ path: filename, data: dataUrl.split(',')[1], directory: Directory.Cache });
     await Share.share({ title: 'AMRsense', text: fullText, files: [saved.uri], dialogTitle: 'AMRsense' });

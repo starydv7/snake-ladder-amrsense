@@ -2,7 +2,8 @@ import { useEffect } from 'react';
 import { Sheet, Mascot, Burst, Avatar } from '../components/Layout.jsx';
 import { getQuestion } from '../services/QuestionService.js';
 import { correctIndex } from '../engine/GameEngine.js';
-import { boardText } from '../data/board.js';
+import { lessonText } from '../data/board.js';
+import { COMBO_POINTS } from '../data/levels.js';
 import { speak, stopSpeaking } from '../services/speech.js';
 import { t, getLang } from '../i18n/index.js';
 
@@ -27,7 +28,7 @@ function Who({ player, children }) {
   );
 }
 
-export function QuizScreen({ game, player, canAnswer, onAnswer, onContinue, readAloud }) {
+export function QuizScreen({ game, player, canAnswer, onAnswer, onChoose, onContinue, readAloud }) {
   const lang = getLang();
   const pend = game.pending;
   const q = getQuestion(pend.questionId, lang);
@@ -65,14 +66,25 @@ export function QuizScreen({ game, player, canAnswer, onAnswer, onContinue, read
         <div className={`feedback ${done.correct ? 'ok' : 'bad'}`}>
           {done.correct && <Burst kind="coins" count={10} />}
           <strong>{done.correct ? t('quiz_correct', { points: done.points }) : t('quiz_wrong')}</strong>
-          {done.reward && (
+          {done.combo && <div className="combo-card">{t('combo', { n: COMBO_POINTS })}</div>}
+          {done.reward === 'choose' && (
+            <div className="choose-reward">
+              <span className="label">{t('choose_title')}</span>
+              <div className="two-btn">
+                <button className="btn reward-pick extra" disabled={!canAnswer} onClick={() => onChoose('extra')}>{t('choose_extra')}</button>
+                <button className="btn reward-pick shield" disabled={!canAnswer || player.shield} onClick={() => onChoose('shield')}>{t('choose_shield')}</button>
+              </div>
+              {player.shield && <small className="hint">{t('choose_have')}</small>}
+            </div>
+          )}
+          {done.reward && done.reward !== 'choose' && (
             <div className={`reward-card ${done.reward}`}>
               <span className="reward-icon">{done.reward === 'shield' ? '🛡️' : '🎲'}</span>
               <span>{t(done.reward === 'shield' ? 'reward_shield' : 'reward_extra').replace(/^\S+\s/, '')}</span>
             </div>
           )}
           <p>{q.explanation}</p>
-          {canAnswer && <button className="btn primary big" onClick={onContinue}>{t('continue')}</button>}
+          {canAnswer && done.reward !== 'choose' && <button className="btn primary big" onClick={onContinue}>{t('continue')}</button>}
         </div>
       )}
       {!done && <ListenBtn text={readText} />}
@@ -81,7 +93,7 @@ export function QuizScreen({ game, player, canAnswer, onAnswer, onContinue, read
 }
 
 export function SnakeAlert({ pend, player, canContinue, onContinue, readAloud, isNewCard }) {
-  const txt = boardText(pend.from, getLang());
+  const txt = lessonText(pend.lesson, getLang());
   const readText = `${txt.title} ${txt.label}. ${txt.fact}`;
   useAutoRead(readText, readAloud);
   return (
@@ -105,7 +117,7 @@ export function SnakeAlert({ pend, player, canContinue, onContinue, readAloud, i
 }
 
 export function LadderReward({ pend, player, canContinue, onContinue, readAloud, isNewCard }) {
-  const txt = boardText(pend.from, getLang());
+  const txt = lessonText(pend.lesson, getLang());
   const readText = `${txt.title} ${txt.label}. ${txt.fact}`;
   useAutoRead(readText, readAloud);
   return (
@@ -129,7 +141,7 @@ export function LadderReward({ pend, player, canContinue, onContinue, readAloud,
 }
 
 export function ShieldSaved({ pend, player, canContinue, onContinue, readAloud, isNewCard }) {
-  const txt = boardText(pend.from, getLang());
+  const txt = lessonText(pend.lesson, getLang());
   const readText = `${t('shield_title')} ${t('shield_text', { name: player.name, from: pend.from })} ${txt.fact}`;
   useAutoRead(readText, readAloud);
   return (
@@ -173,5 +185,56 @@ export function FinishModal({ pend, player, canContinue, onContinue, readAloud }
         {canContinue && <button className="btn primary big" onClick={onContinue}>{t('continue')}</button>}
       </Sheet>
     </>
+  );
+}
+
+export function BossBite({ pend, player, canContinue, onContinue, readAloud }) {
+  const readText = `${t('boss_title')} ${t('boss_text', { name: player.name, to: pend.to })} ${t('boss_fact')}`;
+  useAutoRead(readText, readAloud);
+  return (
+    <Sheet tone="snake">
+      <div className="event-art"><Mascot kind="bad" size={110} /></div>
+      <span className="chip bad">{t('boss_chip', { from: pend.from, to: pend.to })}</span>
+      <h2>{t('boss_title')}</h2>
+      <p className="event-who">{t('boss_text', { name: player.name, to: pend.to })}</p>
+      <div className="fact-box bad"><strong>{t('lesson')}</strong><p>{t('boss_fact')}</p></div>
+      <ListenBtn text={readText} />
+      {canContinue && <button className="btn danger big" onClick={onContinue}>{t('boss_btn')}</button>}
+    </Sheet>
+  );
+}
+
+export function BossBlocked({ player, canContinue, onContinue, readAloud }) {
+  const readText = `${t('shield_title')} ${t('boss_block', { name: player.name })}`;
+  useAutoRead(readText, readAloud);
+  return (
+    <Sheet tone="ladder">
+      <div className="event-art">
+        <Mascot kind="good" size={96} />
+        <span className="shield-burst">🛡️</span>
+        <Mascot kind="bad" size={60} />
+      </div>
+      <span className="chip good">{t('shield_chip')}</span>
+      <h2>{t('shield_title')}</h2>
+      <p className="event-who">{t('boss_block', { name: player.name })}</p>
+      <div className="fact-box good"><strong>{t('lesson')}</strong><p>{t('boss_fact')}</p></div>
+      {canContinue && <button className="btn primary big" onClick={onContinue}>{t('shield_btn')}</button>}
+    </Sheet>
+  );
+}
+
+// Shown once when a player starts a level for the first time.
+export function LevelIntro({ level, onGo }) {
+  return (
+    <Sheet>
+      <div className="intro-world" style={{ '--a': level.frame[0], '--b': level.frame[1] }}>
+        <span>{level.world}</span>
+      </div>
+      <span className="chip good">{t('level_n', { n: level.n })} · {t(`w${level.n}`)}</span>
+      <h2>{t(`lv${level.n}_name`)}</h2>
+      <p>{t(`lv${level.n}_tag`)}</p>
+      <div className="fact-box good"><strong>{t('intro_new')}</strong><p>{t(`new_l${level.n}`)}</p></div>
+      <button className="btn primary big" onClick={onGo}>{t('intro_go')}</button>
+    </Sheet>
   );
 }

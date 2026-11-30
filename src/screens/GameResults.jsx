@@ -2,7 +2,8 @@ import { useMemo, useState } from 'react';
 import { Screen, Avatar, Dice } from '../components/Layout.jsx';
 import { COLORS } from '../theme.js';
 import { computeAchievements } from '../engine/achievements.js';
-import { levelInfo, MAX_LEVEL } from '../data/levels.js';
+import { levelInfo, MAX_LEVEL, PASS_STARS } from '../data/levels.js';
+import { Stars } from './AppScreens.jsx';
 import { BOARD_PALETTES } from '../data/rewards.js';
 import { drawResultCard, drawCertificate, shareCanvas } from '../services/shareCard.js';
 import { t } from '../i18n/index.js';
@@ -20,7 +21,7 @@ function RewardChip({ r }) {
   );
 }
 
-export default function GameResults({ results, level, mode, newRewards = [], camp, onResetCamp, onReplay, onNextLevel, onHome, onNotice }) {
+export default function GameResults({ results, level, mode, stars = 1, nextOpen = false, newRewards = [], camp, onResetCamp, onReplay, onNextLevel, onHome, onNotice }) {
   const confetti = useMemo(
     () => Array.from({ length: 40 }, (_, i) => ({
       left: `${(i * 97) % 100}%`,
@@ -35,7 +36,8 @@ export default function GameResults({ results, level, mode, newRewards = [], cam
   const hasNext = level < MAX_LEVEL;
   const next = hasNext ? levelInfo(level + 1) : null;
   const winner = results[0];
-  const champions = level === MAX_LEVEL ? results.filter((r) => !r.isBot && r.finished) : [];
+  const passed = stars >= PASS_STARS;
+  const champions = level === MAX_LEVEL && passed ? results.filter((r) => !r.isBot && r.finished) : [];
 
   const share = async () => {
     if (busy) return;
@@ -82,14 +84,14 @@ export default function GameResults({ results, level, mode, newRewards = [], cam
         footer={
           <div className="result-actions">
             <button className="btn share-btn big" onClick={share} disabled={busy}>{t('res_share')}</button>
-            {hasNext && (
+            {hasNext && nextOpen && (
               <button className="btn primary big" onClick={onNextLevel}>
                 {t('res_next', { icon: next.icon, n: next.n, name: t(`lv${next.n}_name`) })}
               </button>
             )}
             <div className="two-btn">
               <button className="btn ghost-btn" onClick={onHome}>{t('res_home')}</button>
-              <button className={`btn ${hasNext ? 'ghost-btn' : 'primary'}`} onClick={onReplay}>{t('res_replay')}</button>
+              <button className={`btn ${hasNext && nextOpen ? 'ghost-btn' : 'primary'}`} onClick={onReplay}>{t('res_replay')}</button>
             </div>
           </div>
         }
@@ -98,8 +100,14 @@ export default function GameResults({ results, level, mode, newRewards = [], cam
           <span className="level-banner-icon">{L.icon}</span>
           <div>
             <strong>{t('level_n', { n: L.n })} · {t(`lv${L.n}_name`)}</strong>
-            <small>{hasNext ? t('res_unlocked', { n: next.n, name: t(`lv${next.n}_name`) }) : t('res_all')}</small>
+            <small>{hasNext ? (nextOpen ? t('res_unlocked', { n: next.n, name: t(`lv${next.n}_name`) }) : t('stars_need', { n: next.n })) : passed ? t('res_all') : t('stars_tip')}</small>
           </div>
+        </section>
+
+        <section className={`card stars-card ${passed ? 'pass' : ''}`}>
+          <div className="label">{t('stars_title')}</div>
+          <Stars n={stars} size="2.6rem" />
+          <small>{passed ? (hasNext ? t('stars_ok', { n: next.n }) : t('res_all')) : t('stars_tip')}</small>
         </section>
 
         {newRewards.length > 0 && (

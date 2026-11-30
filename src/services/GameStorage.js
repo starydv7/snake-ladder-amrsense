@@ -1,3 +1,5 @@
+import { embedded, hostGet, hostSet } from './host.js';
+
 // Offline persistence. IndexedDB is the main store; localStorage is a synchronous
 // backup so the last committed state survives the app being killed mid-write.
 const DB = 'amrsense-snl';
@@ -50,11 +52,13 @@ function lsGet(key) {
 }
 
 async function set(key, value) {
+  if (embedded) { hostSet(DB + key, value); return; } // inside the AMRsense app: saved in AsyncStorage
   lsSet(key, value);
   try { await idbSet(key, value); } catch { /* localStorage already has it */ }
 }
 
 async function get(key) {
+  if (embedded) return hostGet(DB + key);
   let a;
   try { a = await idbGet(key); } catch { /* ignore */ }
   const b = lsGet(key);
@@ -72,10 +76,11 @@ export const loadSeen = async () => ((await get('seen')) || {}).ids || [];
 
 
 // maxLevel: highest level the user can play. completed: highest level finished (drives rewards).
-export const saveProgress = ({ maxLevel, completed }) => set('progress', { maxLevel, completed, updatedAt: Date.now() });
+// stars: best stars per level, e.g. { 1: 3, 2: 2 }.
+export const saveProgress = ({ maxLevel, completed, stars }) => set('progress', { maxLevel, completed, stars: stars || {}, updatedAt: Date.now() });
 export const loadProgress = async () => {
   const p = (await get('progress')) || {};
-  return { maxLevel: p.maxLevel || 1, completed: p.completed || 0 };
+  return { maxLevel: p.maxLevel || 1, completed: p.completed || 0, stars: p.stars || {} };
 };
 
 // App-level preferences (language, sound, accessibility). Game choices are never stored here.

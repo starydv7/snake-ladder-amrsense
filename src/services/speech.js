@@ -2,11 +2,13 @@
 // Works offline when the phone has the language's voice installed.
 import { Capacitor } from '@capacitor/core';
 import { TextToSpeech } from '@capacitor-community/text-to-speech';
+import { embedded, post, request } from './host.js';
 
 const LOCALE = { en: 'en-IN', hi: 'hi-IN', kn: 'kn-IN' };
 const native = Capacitor.isNativePlatform();
 
 export function stopSpeaking() {
+  if (embedded) { post('stopSpeak'); return; }
   try {
     if (native) TextToSpeech.stop().catch(() => {});
     else if (window.speechSynthesis) window.speechSynthesis.cancel();
@@ -17,6 +19,7 @@ export function speak(text, lang = 'en') {
   if (!text) return;
   stopSpeaking();
   const locale = LOCALE[lang] || LOCALE.en;
+  if (embedded) { post('speak', { text, lang: locale }); return; }
   try {
     if (native) {
       TextToSpeech.speak({ text, lang: locale, rate: 0.92, pitch: 1, volume: 1, category: 'playback' }).catch(() => {});
@@ -35,6 +38,7 @@ export function speak(text, lang = 'en') {
 // True when the phone can speak this language.
 export async function canSpeak(lang) {
   const locale = LOCALE[lang] || LOCALE.en;
+  if (embedded) return !!(await request('canSpeak', { lang: locale }));
   try {
     if (native) return (await TextToSpeech.isLanguageSupported({ lang: locale })).supported;
     if (!window.speechSynthesis) return false;

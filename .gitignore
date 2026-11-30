@@ -3,3 +3,4 @@ dist
 *.apk
 android/build.log
 android/local.properties
+dist-rn

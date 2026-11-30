@@ -1,5 +1,5 @@
 import { Screen } from '../components/Layout.jsx';
-import { LEVELS } from '../data/levels.js';
+import { levelInfo } from '../data/levels.js';
 import { t } from '../i18n/index.js';
 
 function Group({ label, value, options, onChange }) {
@@ -18,44 +18,30 @@ function Group({ label, value, options, onChange }) {
   );
 }
 
-function LevelPicker({ value, unlocked, onChange }) {
+// The level was chosen on the level map; show it here so players know where they are.
+function LevelBanner({ level }) {
+  const L = levelInfo(level);
   return (
-    <section className="card setting">
-      <div className="label">{t('gs_level')}</div>
-      <div className="levels">
-        {LEVELS.map((l) => {
-          const locked = l.n > unlocked;
-          return (
-            <button
-              key={l.n}
-              disabled={locked}
-              className={`level-btn ${value === l.n ? 'on' : ''} ${locked ? 'locked' : ''}`}
-              style={{ '--a': l.frame[0], '--b': l.frame[1] }}
-              onClick={() => onChange(l.n)}
-            >
-              <span className="level-icon">{locked ? '🔒' : l.icon}</span>
-              <strong>{t('level_n', { n: l.n })}</strong>
-              <small>{t(`lv${l.n}_name`)}</small>
-            </button>
-          );
-        })}
+    <section className="level-banner" style={{ '--a': L.frame[0], '--b': L.frame[1] }}>
+      <span className="level-banner-icon">{L.world}</span>
+      <div>
+        <strong>{t('gs_level_now', { n: L.n, world: t(`w${L.n}`) })} · {t(`lv${L.n}_name`)}</strong>
+        <small>{t(`new_l${L.n}`)}</small>
       </div>
-      <small className="hint">{t('gs_level_hint', { tag: t(`lv${value}_tag`) })}</small>
     </section>
   );
 }
-
 export default function GameSettings({ settings, unlocked, hasBot, onChange, onBack, onStart }) {
   const set = (k) => (v) => onChange({ ...settings, [k]: v });
   return (
     <Screen
       title={t('gs_title')}
       subtitle={t('gs_sub')}
-      step="4/4"
+      step="5/5"
       onBack={onBack}
       footer={<button className="btn primary big" onClick={onStart}>{t('gs_start', { n: settings.level })}</button>}
     >
-      <LevelPicker value={settings.level} unlocked={unlocked} onChange={set('level')} />
+      <LevelBanner level={settings.level} />
 
       {hasBot && (
         <Group label={t('gs_bot')} value={settings.botLevel} onChange={set('botLevel')} options={[

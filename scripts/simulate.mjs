@@ -1,9 +1,9 @@
 // Headless engine check: plays many full games and asserts the rules from the design.
 import assert from 'node:assert/strict';
-import { createGame, roll, ackEvent, answerQuiz, botChoice, buildResults, skipTurn, correctIndex, DEFAULT_SETTINGS } from '../src/engine/GameEngine.js';
-import { applyLevel, LEVELS } from '../src/data/levels.js';
+import { createGame, roll, ackEvent, answerQuiz, botChoice, buildResults, skipTurn, correctIndex, chooseReward, botReward, DEFAULT_SETTINGS } from '../src/engine/GameEngine.js';
+import { applyLevel, LEVELS, starsFor, COMBO_POINTS, BOSS_BACK } from '../src/data/levels.js';
 import { getQuestion } from '../src/services/QuestionService.js';
-import { SNAKES, LADDERS } from '../src/data/board.js';
+import { SNAKES, LADDERS, SNAKE_LESSONS, LADDER_LESSONS, boardFor, normalizeCard, CARD_IDS } from '../src/data/board.js';
 import { QUESTIONS } from '../src/data/questions.js';
 
 const colors = ['red', 'blue', 'yellow', 'green'];
@@ -23,6 +23,10 @@ function playOut(state, rng) {
       if (state.pending.kind === 'quiz' && !state.pending.answered) {
         assert.equal(ackEvent(state), state, 'cannot skip an unanswered quiz');
         state = answerQuiz(state, botChoice(state, rng), rng);
+        if (state.pending.answered.reward === 'choose') {
+          assert.equal(ackEvent(state), state, 'must choose a reward first');
+          state = chooseReward(state, botReward(state));
+        }
         assert.equal(answerQuiz(state, 0), state, 'cannot answer twice (no duplicate points)');
       }
       state = ackEvent(state);
@@ -33,15 +37,24 @@ function playOut(state, rng) {
 }
 
 // 1. static board sanity
-for (const [f, s] of Object.entries(SNAKES)) assert.ok(s.to < +f && !SNAKES[s.to] && !LADDERS[s.to], `snake ${f}`);
-for (const [f, l] of Object.entries(LADDERS)) assert.ok(l.to > +f && !SNAKES[l.to] && !LADDERS[l.to], `ladder ${f}`);
+for (const lv of [1, 2, 3, 4]) {
+  const { snakes: S, ladders: Lb, quizCells, bossCells } = boardFor(lv);
+  for (const [f, s] of Object.entries(S)) assert.ok(s.to < +f && !S[s.to] && !Lb[s.to] && SNAKE_LESSONS[s.lesson], `level ${lv} snake ${f}`);
+  for (const [f, l] of Object.entries(Lb)) assert.ok(l.to > +f && !S[l.to] && !Lb[l.to] && LADDER_LESSONS[l.lesson], `level ${lv} ladder ${f}`);
+  assert.ok(quizCells.length >= 20, 'quiz squares ' + lv);
+  assert.ok(bossCells.every((c) => !S[c] && !Lb[c] && !quizCells.includes(c)), 'boss squares are empty ' + lv);
+  assert.equal(new Set(Object.values(S).map((s) => s.lesson)).size, Object.keys(S).length, 'one lesson per snake ' + lv);
+}
+assert.ok(Object.keys(boardFor(4).snakes).length > Object.keys(boardFor(1).snakes).length, 'harder levels have more snakes');
+assert.ok(Object.keys(boardFor(4).ladders).length < Object.keys(boardFor(1).ladders).length, 'harder levels have fewer ladders');
+assert.equal(normalizeCard('s30'), 's1'); assert.equal(normalizeCard('l77'), 'l8'); assert.equal(CARD_IDS.length, 18);
 assert.ok(QUESTIONS.length >= 200, 'need 200+ questions, have ' + QUESTIONS.length);
 assert.equal(new Set(QUESTIONS.map((q) => q.en.q)).size, QUESTIONS.length, 'duplicate question text');
 for (const q of QUESTIONS) { assert.equal(q.en.options.length, 4, q.id); assert.equal(new Set(q.en.options).size, 4, 'duplicate option ' + q.id); assert.ok(q.en.explanation, q.id); }
 for (const d of [1, 2, 3]) assert.ok(QUESTIONS.filter((q) => q.difficulty === d).length >= 30, 'difficulty ' + d);
 for (const lang of ['en', 'hi', 'kn']) {
-  for (const [f, s] of Object.entries({ ...SNAKES, ...LADDERS })) { const x = s.text[lang]; assert.ok(x && x.title && x.fact && x.label, 'board text ' + lang + ' ' + f); }
-  assert.equal(new Set(Object.values(SNAKES).map((s) => s.text[lang].label)).size, Object.keys(SNAKES).length, 'each snake has its own message ' + lang);
+  for (const [f, s] of Object.entries({ ...SNAKE_LESSONS, ...LADDER_LESSONS })) { const x = s.text[lang]; assert.ok(x && x.title && x.fact && x.label, 'lesson text ' + lang + ' ' + f); }
+  assert.equal(new Set(Object.values(SNAKE_LESSONS).map((s) => s.text[lang].label)).size, Object.keys(SNAKE_LESSONS).length, 'each snake has its own message ' + lang);
   for (const q of QUESTIONS) { const x = q[lang]; assert.ok(x && x.q && x.explanation, 'question ' + lang + ' ' + q.id); assert.equal(new Set(x.options).size, 4, 'options ' + lang + ' ' + q.id); }
 }
 
@@ -142,11 +155,13 @@ const base = (rule = 'exact_100') => createGame({ mode: 'local', settings: { ...
 { // levels: harder questions and more points per correct answer
   for (const L of LEVELS) {
     let g = createGame({ mode: 'local', settings: applyLevel({ ...DEFAULT_SETTINGS, level: L.n, questionFrequency: 'learning' }), players: mk(2) });
-    g.players[0].position = 2; g = roll(g, Math.random, 3);
+    const qc = boardFor(L.n).quizCells.find((c) => c > 1 && (!g.boss || c !== g.boss.pos));
+    g.players[0].position = qc - 1; g = roll(g, Math.random, 1);
     assert.equal(g.pending.kind, 'quiz');
     const q = getQuestion(g.pending.questionId);
     if (L.difficulty === 'expert') assert.equal(q.difficulty, 3);
     if (L.difficulty === 'easy') assert.equal(q.difficulty, 1);
+    if (L.categories) assert.ok(L.categories.includes(q.category), 'level topic ' + L.n + ' ' + q.category);
     g = answerQuiz(g, correctIndex(g.pending, q));
     assert.equal(g.players[0].points, L.quizPoints);
   }
@@ -202,6 +217,73 @@ const base = (rule = 'exact_100') => createGame({ mode: 'local', settings: { ...
     ...[1, 2, 3, 4].flatMap((n) => ['lv' + n + '_name', 'lv' + n + '_tag']), ...['classic', 'gold', 'emerald', 'royal'].map((d) => 'dice_' + d), ...['classic', 'festival', 'night', 'royal'].map((b) => 'board_' + b),
     ...['champion', 'ladder', 'survivor', 'shield', 'learner', 'master', 'perfect'].map((a) => 'ach_' + a)];
   assert.deepEqual(dyn.filter((k) => !(k in DICTS.en)), [], 'dynamic keys');
+}
+
+// full games on every level (own board, topics, combo, reward choice, boss)
+for (const level of [1, 2, 3, 4]) {
+  for (const n of [2, 3, 4]) {
+    for (let seed = 1; seed <= 12; seed++) {
+      const rng = lcg(seed * 131 + level * 17 + n);
+      let g = createGame({ mode: 'local', settings: applyLevel({ ...DEFAULT_SETTINGS, level, questionFrequency: 'learning', duration: 'extended' }), players: mk(n) });
+      g = playOut(g, rng);
+      assert.equal(g.status, 'completed');
+      if (level === 4) assert.ok(g.boss && g.boss.moves > 0, 'boss moved during the game');
+      games++;
+    }
+  }
+}
+{ // boss: landing on it pushes back 10 and the boss jumps; a shield blocks it; it moves when the round wraps
+  let g = createGame({ mode: 'local', settings: applyLevel({ ...DEFAULT_SETTINGS, level: 4 }), players: mk(2) });
+  const bp = g.boss.pos;
+  g.players[0].position = bp - 3;
+  g = roll(g, Math.random, 3);
+  assert.equal(g.pending.kind, 'boss'); assert.equal(g.players[0].position, Math.max(1, bp - BOSS_BACK)); assert.equal(g.players[0].bossHits, 1);
+  assert.notEqual(g.boss.pos, bp, 'boss jumps after a bite');
+  assert.ok(boardFor(4).bossCells.includes(g.boss.pos));
+
+  g = createGame({ mode: 'local', settings: applyLevel({ ...DEFAULT_SETTINGS, level: 4 }), players: mk(2) });
+  const bp2 = g.boss.pos; g.players[0].position = bp2 - 2; g.players[0].shield = true;
+  g = roll(g, Math.random, 2);
+  assert.equal(g.pending.kind, 'bossBlocked'); assert.equal(g.players[0].position, bp2); assert.equal(g.players[0].shield, false);
+
+  g = createGame({ mode: 'local', settings: applyLevel({ ...DEFAULT_SETTINGS, level: 4 }), players: mk(2) });
+  const m0 = g.boss.moves; g = skipTurn(g); assert.equal(g.boss.moves, m0, 'no move mid-round'); g = skipTurn(g); assert.equal(g.boss.moves, m0 + 1, 'moves when the round wraps');
+  assert.equal(createGame({ mode: 'local', settings: applyLevel({ ...DEFAULT_SETTINGS, level: 3 }), players: mk(2) }).boss, null, 'no boss before level 4');
+}
+{ // combo (level 2+): 3 right answers in a row add bonus points; level 1 has no combo
+  const answerRight = (g) => { const q = getQuestion(g.pending.questionId); return answerQuiz(g, correctIndex(g.pending, q), () => 0.1); };
+  for (const level of [1, 2]) {
+    let g = createGame({ mode: 'local', settings: applyLevel({ ...DEFAULT_SETTINGS, level, questionFrequency: 'learning' }), players: mk(2) });
+    const cells = boardFor(level).quizCells.slice(0, 3);
+    let combo = false;
+    for (const c of cells) {
+      g.turn = 0; g.phase = 'AWAIT_ROLL'; g.pending = null; g.players[0].position = c - 1;
+      g = roll(g, Math.random, 1);
+      assert.equal(g.pending.kind, 'quiz', 'quiz at ' + c);
+      g = answerRight(g);
+      if (g.pending.answered.combo) combo = true;
+    }
+    assert.equal(combo, level === 2, 'combo only from level 2');
+    if (level === 2) assert.equal(g.players[0].points, 3 * LEVELS[1].quizPoints + COMBO_POINTS);
+  }
+}
+{ // level 3+: the player chooses the reward; only one shield at a time
+  let g = createGame({ mode: 'local', settings: applyLevel({ ...DEFAULT_SETTINGS, level: 3, questionFrequency: 'learning' }), players: mk(2) });
+  const c = boardFor(3).quizCells[0]; g.players[0].position = c - 1; g = roll(g, Math.random, 1);
+  const q = getQuestion(g.pending.questionId); g = answerQuiz(g, correctIndex(g.pending, q));
+  assert.equal(g.pending.answered.reward, 'choose'); assert.equal(ackEvent(g), g);
+  g.players[0].shield = true; assert.equal(chooseReward(g, 'shield'), g, 'cannot take a second shield');
+  g.players[0].shield = false; g = chooseReward(g, 'shield'); assert.equal(g.players[0].shield, true); assert.equal(g.pending.answered.reward, 'shield');
+  g = ackEvent(g); assert.equal(g.turn, 1);
+}
+{ // stars from the humans' AMR answers; 2 stars pass the level
+  const r = (answered, correct, isBot = false) => ({ answered, correct, isBot });
+  assert.equal(starsFor([r(0, 0)]), 1);
+  assert.equal(starsFor([r(5, 2)]), 1);
+  assert.equal(starsFor([r(5, 3)]), 2);
+  assert.equal(starsFor([r(5, 4)]), 3);
+  assert.equal(starsFor([r(2, 2)]), 2, '3 stars needs at least 3 answers');
+  assert.equal(starsFor([r(4, 1), r(10, 10, true)]), 1, 'computer answers do not count');
 }
 
 console.log(`OK: ${games} full games + rule checks passed`);
