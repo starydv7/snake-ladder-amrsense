@@ -16,7 +16,7 @@ export default function PlayerCount({ mode, count, onSelect, onBack, onNext }) {
     <Screen
       title={t('count_title')}
       subtitle={modeLabel}
-      step="2/4"
+      step="3/5"
       onBack={onBack}
       footer={
         <button className="btn primary big" disabled={!count} onClick={onNext}>

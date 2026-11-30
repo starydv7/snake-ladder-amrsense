@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import BoardSvg from '../components/BoardSvg.jsx';
 import { Dice, Sheet, Avatar, Mascot } from '../components/Layout.jsx';
-import { QuizScreen, SnakeAlert, LadderReward, FinishModal, ShieldSaved } from './EventScreens.jsx';
-import { roll, ackEvent, answerQuiz, botChoice, quizCellsFor, skipTurn } from '../engine/GameEngine.js';
+import { QuizScreen, SnakeAlert, LadderReward, FinishModal, ShieldSaved, BossBite, BossBlocked, LevelIntro } from './EventScreens.jsx';
+import { roll, ackEvent, answerQuiz, botChoice, quizCellsFor, skipTurn, chooseReward, botReward } from '../engine/GameEngine.js';
 import { snakeSlidePoints, ladderClimbPoints, fitCellHeight, cellCenter } from '../engine/BoardEngine.js';
 import { QUESTION_LIMITS } from '../services/QuestionService.js';
 import { saveGame, saveSeen } from '../services/GameStorage.js';
@@ -77,6 +77,8 @@ export default function GameBoard({ initial, onGameOver, onExit, prefs, setPrefs
   const [trail, setTrail] = useState([]);
   const [sliding, setSliding] = useState(null);
   const [tutorial, setTutorial] = useState(!prefs.tutorialDone);
+  const [intro, setIntro] = useState(!(prefs.levelIntros || []).includes(initial.settings.level || 1));
+  const [shownBoss, setShownBoss] = useState(initial.boss ? initial.boss.pos : null);
   const motion = !prefs.reduceMotion;
 
   // Board sizing: fill the free space between the top bar and the bottom dock.
@@ -105,7 +107,7 @@ export default function GameBoard({ initial, onGameOver, onExit, prefs, setPrefs
   const motionRef = useRef(motion);
   motionRef.current = motion;
 
-  useEffect(() => { pausedRef.current = paused || tutorial; }, [paused, tutorial]);
+  useEffect(() => { pausedRef.current = paused || tutorial || intro; }, [paused, tutorial, intro]);
   useEffect(() => {
     aliveRef.current = true;
     return () => { aliveRef.current = false; clearTimeout(toastTimer.current); stopMusic(); };
@@ -191,7 +193,7 @@ export default function GameBoard({ initial, onGameOver, onExit, prefs, setPrefs
       await wait(270);
     }
     const ev = next.pending?.kind;
-    if (ev === 'shielded') {
+    if (ev === 'shielded' || ev === 'bossBlocked') {
       setFx('shield');
       setActiveJump(m.landing);
       sfx.shield();
@@ -206,11 +208,11 @@ export default function GameBoard({ initial, onGameOver, onExit, prefs, setPrefs
       setActiveJump(m.landing);
       setFx(m.jump);
       if (m.jump === 'ladder') { sfx.ladder(); haptic.ladder(); } else { sfx.snake(); haptic.snake(); }
-      setSliding(m.jump === 'snake' ? 'swallowed' : 'climbing');
+      setSliding(m.jump === 'ladder' ? 'climbing' : 'swallowed');
       await wait(550);
       const pts = m.jump === 'snake'
         ? snakeSlidePoints(m.landing, m.to, chRef.current)
-        : ladderClimbPoints(m.landing, m.to, 10, chRef.current);
+        : ladderClimbPoints(m.landing, m.to, m.jump === 'boss' ? 12 : 10, chRef.current);
       for (const pt of pts) {
         if (!aliveRef.current) return;
         setShown((s) => ({ ...s, [m.playerId]: pt }));
@@ -225,6 +227,7 @@ export default function GameBoard({ initial, onGameOver, onExit, prefs, setPrefs
     if (!aliveRef.current) return;
     setShown((s) => ({ ...s, [m.playerId]: m.to }));
     await wait(260);
+    if (next.boss) setShownBoss(next.boss.pos);
     setCamera(null);
     setTimeout(() => aliveRef.current && setTrail([]), 500);
     setMoving(false);
@@ -249,19 +252,35 @@ export default function GameBoard({ initial, onGameOver, onExit, prefs, setPrefs
     if (n.pending.answered.correct) { sfx.correct(); setTimeout(sfx.coin, 250); haptic.correct(); } else { sfx.wrong(); haptic.warn(); }
   }, [commit]);
 
+  const choose = useCallback((kind) => {
+    const n = chooseReward(gRef.current, kind);
+    if (n === gRef.current) return;
+    commit(n);
+    if (kind === 'shield') sfx.shield(); else sfx.coin();
+    haptic.correct();
+  }, [commit]);
+
   // Computer player automation.
   useEffect(() => {
-    if (paused || tutorial || moving || rolling || g.status !== 'in_progress') return undefined;
+    if (paused || tutorial || intro || moving || rolling || g.status !== 'in_progress') return undefined;
     const cur = g.players[g.turn];
     if (!cur.isBot) return undefined;
     let tm;
     if (g.phase === 'AWAIT_ROLL') tm = setTimeout(doRoll, 1100);
     else if (g.phase === 'AWAIT_ACK' && eventVisible) {
       if (g.pending.kind === 'quiz' && !g.pending.answered) tm = setTimeout(() => answer(botChoice(gRef.current)), 2500);
+      else if (g.pending.kind === 'quiz' && g.pending.answered.reward === 'choose') tm = setTimeout(() => choose(botReward(gRef.current)), 1500);
       else tm = setTimeout(ack, 2800);
     }
     return () => clearTimeout(tm);
-  }, [g, paused, tutorial, moving, rolling, eventVisible, doRoll, ack, answer]);
+  }, [g, paused, tutorial, intro, moving, rolling, eventVisible, doRoll, ack, answer, choose]);
+
+  // Level 4: the boss jumps after every round. Show the new square once the board is still.
+  useEffect(() => {
+    if (!g.boss || moving || rolling || g.boss.pos === shownBoss) return;
+    setShownBoss(g.boss.pos);
+    showToast(t('boss_moved', { n: g.boss.pos }), 'bad', 1800);
+  }, [g.boss, moving, rolling, shownBoss, showToast]);
 
   useEffect(() => {
     if (!eventVisible || moving || rolling || !g.pending) return;
@@ -281,7 +300,7 @@ export default function GameBoard({ initial, onGameOver, onExit, prefs, setPrefs
   const turnPlayer = busy && g.lastMove ? g.players.find((p) => p.id === g.lastMove.playerId) : g.players[g.turn];
   const cur = g.players[g.turn];
   const humanTurn = !cur.isBot;
-  const canRoll = !busy && !paused && !tutorial && g.phase === 'AWAIT_ROLL' && humanTurn && g.status === 'in_progress';
+  const canRoll = !busy && !paused && !tutorial && !intro && g.phase === 'AWAIT_ROLL' && humanTurn && g.status === 'in_progress';
   const showEvent = g.phase === 'AWAIT_ACK' && eventVisible && !busy && g.pending;
   const limit = QUESTION_LIMITS[g.settings.questionFrequency];
 
@@ -290,7 +309,7 @@ export default function GameBoard({ initial, onGameOver, onExit, prefs, setPrefs
   let isNewCard = false;
   if (showEvent && ['snake', 'ladder', 'shielded'].includes(g.pending.kind)) {
     const pid = g.pending.id;
-    const cardId = `${g.pending.kind === 'ladder' ? 'l' : 's'}${g.pending.from}`;
+    const cardId = g.pending.lesson;
     if (!(pid in newCardRef.current)) newCardRef.current[pid] = { cardId, isNew: !cards.includes(cardId) };
     isNewCard = newCardRef.current[pid].isNew;
   }
@@ -354,7 +373,7 @@ export default function GameBoard({ initial, onGameOver, onExit, prefs, setPrefs
     return () => window.removeEventListener('devicemotion', onMotion);
   }, [prefs.shakeToRoll]);
 
-  const timerOn = humanTurn && g.phase === 'AWAIT_ROLL' && !busy && g.status === 'in_progress' && !tutorial;
+  const timerOn = humanTurn && g.phase === 'AWAIT_ROLL' && !busy && g.status === 'in_progress' && !tutorial && !intro;
   const warn = timeLeft <= 5;
 
   let status = t('st_turn', { name: turnPlayer.name });
@@ -413,6 +432,9 @@ export default function GameBoard({ initial, onGameOver, onExit, prefs, setPrefs
             trail={motion ? trail : []}
             startLabel={t('start')}
             sliding={sliding}
+            level={L.n}
+            boss={shownBoss}
+            worldLabel={`${L.world} ${t(`w${L.n}`)}`}
           />
         </div>
         {pop && (
@@ -424,6 +446,7 @@ export default function GameBoard({ initial, onGameOver, onExit, prefs, setPrefs
         {fx === 'snake' && <div className="fx-text bad">{t('fx_snake')}</div>}
         {fx === 'ladder' && <div className="fx-text good">{t('fx_ladder')}</div>}
         {fx === 'shield' && <div className="fx-text shield">{t('fx_shield')}</div>}
+        {fx === 'boss' && <div className="fx-text bad">{t('fx_boss')}</div>}
         {toast && <div className={`toast ${toast.tone}`} key={toast.key}>{toast.text}</div>}
       </div>
 
@@ -458,12 +481,18 @@ export default function GameBoard({ initial, onGameOver, onExit, prefs, setPrefs
       </section>
 
       {showEvent && g.pending.kind === 'quiz' && (
-        <QuizScreen game={g} player={cur} canAnswer={humanTurn} onAnswer={answer} onContinue={ack} readAloud={prefs.readAloud && humanTurn} />
+        <QuizScreen game={g} player={cur} canAnswer={humanTurn} onAnswer={answer} onChoose={choose} onContinue={ack} readAloud={prefs.readAloud && humanTurn} />
       )}
       {showEvent && g.pending.kind === 'snake' && <SnakeAlert pend={g.pending} {...evProps} />}
       {showEvent && g.pending.kind === 'ladder' && <LadderReward pend={g.pending} {...evProps} />}
       {showEvent && g.pending.kind === 'shielded' && <ShieldSaved pend={g.pending} {...evProps} />}
       {showEvent && g.pending.kind === 'finish' && <FinishModal pend={g.pending} {...evProps} />}
+      {showEvent && g.pending.kind === 'boss' && <BossBite pend={g.pending} {...evProps} />}
+      {showEvent && g.pending.kind === 'bossBlocked' && <BossBlocked pend={g.pending} {...evProps} />}
+
+      {!tutorial && intro && !paused && (
+        <LevelIntro level={L} onGo={() => { setIntro(false); setPrefs({ ...prefs, levelIntros: [...new Set([...(prefs.levelIntros || []), L.n])] }); }} />
+      )}
 
       {tutorial && !paused && (
         <Tutorial onDone={() => { setTutorial(false); setPrefs({ ...prefs, tutorialDone: true }); }} />

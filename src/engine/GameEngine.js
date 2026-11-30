@@ -1,4 +1,5 @@
-import { SNAKES, LADDERS, QUIZ_CELLS, LADDER_POINTS, QUIZ_POINTS, FINISH_BONUS } from '../data/board.js';
+import { boardFor, LADDER_POINTS, QUIZ_POINTS, FINISH_BONUS } from '../data/board.js';
+import { levelInfo, COMBO_FROM, CHOOSE_REWARD_FROM, BOSS_LEVEL, COMBO_POINTS, BOSS_BACK } from '../data/levels.js';
 import { rollDie } from './DiceEngine.js';
 import { computeMove } from './MovementEngine.js';
 import { nextTurnIndex, finishTarget } from './TurnManager.js';
@@ -11,7 +12,13 @@ import { pickQuestion, shuffledOrder, QUESTION_LIMITS, getQuestion } from '../se
  * never cause a second roll or a second move.
  *
  * phase: AWAIT_ROLL -> roll -> AWAIT_ROLL (next player) | AWAIT_ACK (event pending)
- *        AWAIT_ACK  -> answerQuiz / ackEvent -> AWAIT_ROLL | OVER
+ *        AWAIT_ACK  -> answerQuiz / chooseReward / ackEvent -> AWAIT_ROLL | OVER
+ *
+ * Level rules: each level has its own board and AMR topics.
+ *   Level 2+: 3 right answers in a row = combo bonus points.
+ *   Level 3+: after a right answer the player chooses the reward card.
+ *   Level 4:  a Superbug boss sits on the board. Landing on it pushes you back.
+ *             It moves after every round, to a square just ahead of the leader.
  */
 
 export const DEFAULT_SETTINGS = {
@@ -31,17 +38,33 @@ const QUIZ_STEP = { light: 3, standard: 2, learning: 1 };
 
 export function quizCellsFor(settings) {
   const step = QUIZ_STEP[settings.questionFrequency] || 2;
-  return QUIZ_CELLS.filter((_, i) => i % step === 0);
+  return boardFor(settings.level).quizCells.filter((_, i) => i % step === 0);
+}
+
+const boardOf = (s) => boardFor(s.settings.level);
+
+// Puts the Superbug boss on a free square a little ahead of the leading player.
+function moveBoss(s, rng) {
+  if (!s.boss) return;
+  const cells = boardOf(s).bossCells;
+  const taken = new Set(s.players.map((p) => p.position));
+  const leader = Math.max(0, ...s.players.filter((p) => p.status === 'active').map((p) => p.position));
+  let options = cells.filter((c) => c >= leader + 3 && c <= leader + 10 && !taken.has(c) && c !== s.boss.pos);
+  if (!options.length) options = cells.filter((c) => !taken.has(c) && c !== s.boss.pos);
+  if (!options.length) return;
+  s.boss.pos = options[Math.floor(rng() * options.length)];
+  s.boss.moves += 1;
 }
 
 export function createGame({ mode, settings, players, seen = [] }) {
   const now = Date.now();
-  return {
-    version: 1,
+  const merged = { ...DEFAULT_SETTINGS, ...settings };
+  const s = {
+    version: 2,
     id: `g${now}${Math.floor(Math.random() * 1e4)}`,
     mode,
     status: 'in_progress',
-    settings: { ...DEFAULT_SETTINGS, ...settings },
+    settings: merged,
     players: players.map((p, i) => ({
       id: `p${i + 1}`,
       name: p.name,
@@ -58,7 +81,10 @@ export function createGame({ mode, settings, players, seen = [] }) {
       snakes: 0,
       ladders: 0,
       shield: false,
-      shieldsUsed: 0
+      shieldsUsed: 0,
+      combo: 0,
+      combos: 0,
+      bossHits: 0
     })),
     turn: 0,
     phase: 'AWAIT_ROLL',
@@ -68,12 +94,18 @@ export function createGame({ mode, settings, players, seen = [] }) {
     pending: null,
     lastMove: null,
     extraTurn: null,
+    boss: null,
     rankings: [],
     finalRanking: [],
     history: [],
     createdAt: now,
     updatedAt: now
   };
+  if (merged.level === BOSS_LEVEL) {
+    const cells = boardFor(BOSS_LEVEL).bossCells.filter((c) => c >= 12 && c <= 30);
+    s.boss = { pos: cells[Math.floor(cells.length / 2)] || 20, moves: 0 };
+  }
+  return s;
 }
 
 const clone = (s) => {
@@ -104,14 +136,21 @@ function endGameIfNeeded(s) {
   return false;
 }
 
-function advance(s) {
+// Next player's turn. When the turn wraps round, the boss (level 4) moves.
+function passTurn(s, rng) {
+  const prev = s.turn;
+  s.turn = nextTurnIndex(s.players, s.turn);
+  if (s.boss && s.turn <= prev) moveBoss(s, rng);
+}
+
+function advance(s, rng = Math.random) {
   if (endGameIfNeeded(s)) return;
   const mover = s.players.find((p) => p.id === s.lastMove?.playerId);
   const six = s.settings.extraRollOnSix && s.lastMove?.dice === 6;
   const reward = s.extraTurn && s.extraTurn === mover?.id; // right answer earned an extra roll
   const bonus = (six || reward) && mover && mover.status === 'active';
   s.extraTurn = null;
-  if (!bonus) s.turn = nextTurnIndex(s.players, s.turn);
+  if (!bonus) passTurn(s, rng);
   s.phase = 'AWAIT_ROLL';
   s.pending = null;
 }
@@ -121,6 +160,7 @@ export function roll(state, rng = Math.random, forcedDice) {
   const s = clone(state);
   const p = s.players[s.turn];
   if (p.status !== 'active') return state;
+  const board = boardOf(s);
 
   let dice = forcedDice ?? rollDie(rng);
   // "Easy" computer plays gently: when it is far ahead of every human, it rolls twice and keeps the lower number.
@@ -138,30 +178,40 @@ export function roll(state, rng = Math.random, forcedDice) {
   let pending = null;
 
   if (!mv.blocked) {
-    // Only ONE snake/ladder per move. Destinations never chain.
-    const snake = SNAKES[mv.landing];
-    const ladder = LADDERS[mv.landing];
-    if (snake && p.shield) {
+    // Only ONE snake/ladder/boss per move. Destinations never chain.
+    const snake = board.snakes[mv.landing];
+    const ladder = board.ladders[mv.landing];
+    const onBoss = s.boss && mv.landing === s.boss.pos;
+    if ((snake || onBoss) && p.shield) {
       // A Vaccine Shield blocks this superbug: the token stays on the square.
       p.shield = false;
       p.shieldsUsed += 1;
-      pending = { id, kind: 'shielded', from: mv.landing, to: snake.to, icon: snake.icon, color: snake.color };
+      pending = snake
+        ? { id, kind: 'shielded', from: mv.landing, to: snake.to, lesson: snake.lesson, icon: snake.icon, color: snake.color }
+        : { id, kind: 'bossBlocked', from: mv.landing };
+      if (onBoss) moveBoss(s, rng);
     } else if (snake) {
       jump = 'snake';
       to = snake.to;
       p.snakes += 1;
-      pending = { id, kind: 'snake', from: mv.landing, to, icon: snake.icon, color: snake.color };
+      pending = { id, kind: 'snake', from: mv.landing, to, lesson: snake.lesson, icon: snake.icon, color: snake.color };
     } else if (ladder) {
       jump = 'ladder';
       to = ladder.to;
       p.ladders += 1;
       p.points += LADDER_POINTS;
-      pending = { id, kind: 'ladder', from: mv.landing, to, icon: ladder.icon, points: LADDER_POINTS };
+      pending = { id, kind: 'ladder', from: mv.landing, to, lesson: ladder.lesson, icon: ladder.icon, points: LADDER_POINTS };
+    } else if (onBoss) {
+      jump = 'boss';
+      to = Math.max(1, mv.landing - BOSS_BACK);
+      p.bossHits += 1;
+      pending = { id, kind: 'boss', from: mv.landing, to };
+      moveBoss(s, rng);
     } else if (
       quizCellsFor(s.settings).includes(mv.landing) &&
       s.asked < QUESTION_LIMITS[s.settings.questionFrequency]
     ) {
-      const { question, reset } = pickQuestion(s.settings.difficulty, s.usedQ, rng);
+      const { question, reset } = pickQuestion(s.settings.difficulty, s.usedQ, rng, levelInfo(s.settings.level).categories);
       if (reset) s.usedQ = [];
       s.usedQ.push(question.id);
       s.asked += 1;
@@ -193,21 +243,21 @@ export function roll(state, rng = Math.random, forcedDice) {
     s.pending = pending;
     s.phase = 'AWAIT_ACK';
   } else {
-    advance(s);
+    advance(s, rng);
   }
   return s;
 }
 
 // The current player did not roll in time: they lose this turn and the
 // next active player goes. Their token does not move.
-export function skipTurn(state) {
+export function skipTurn(state, rng = Math.random) {
   if (state.status !== 'in_progress' || state.phase !== 'AWAIT_ROLL') return state;
   const s = clone(state);
   const p = s.players[s.turn];
   s.moveNo += 1;
   p.missed = (p.missed || 0) + 1;
   s.history.push({ id: `m${s.moveNo}`, playerId: p.id, skipped: true, at: Date.now() });
-  s.turn = nextTurnIndex(s.players, s.turn);
+  passTurn(s, rng);
   return s;
 }
 
@@ -216,37 +266,70 @@ export function correctIndex(pending, question) {
   return pending.order.indexOf(question.answer);
 }
 
+function giveReward(s, p, reward) {
+  if (reward === 'shield') p.shield = true;
+  else s.extraTurn = p.id;
+}
+
 // A right answer earns a reward card: an extra roll, or a Vaccine Shield that
-// blocks the next snake. A wrong answer costs nothing.
+// blocks the next snake. From level 3 the player chooses which one. A wrong answer costs nothing.
 export function answerQuiz(state, choice, rng = Math.random) {
   const pend = state.pending;
   if (!pend || pend.kind !== 'quiz' || pend.answered || state.phase !== 'AWAIT_ACK') return state;
   const q = getQuestion(pend.questionId, state.settings.language);
   const s = clone(state);
   const p = s.players[s.turn];
+  const level = s.settings.level || 1;
   const correct = choice === correctIndex(pend, q);
   p.answered += 1;
   let points = 0;
   let reward = null;
+  let combo = false;
   if (correct) {
     p.correct += 1;
     points = s.settings.quizPoints ?? QUIZ_POINTS;
+    p.combo = (p.combo || 0) + 1;
+    if (level >= COMBO_FROM && p.combo >= 3) {
+      combo = true;
+      points += COMBO_POINTS;
+      p.combo = 0;
+      p.combos = (p.combos || 0) + 1;
+    }
     p.points += points;
-    reward = p.shield || rng() < 0.5 ? 'extra' : 'shield';
-    if (reward === 'shield') p.shield = true;
-    else s.extraTurn = p.id;
+    if (level >= CHOOSE_REWARD_FROM) reward = 'choose';
+    else {
+      reward = p.shield || rng() < 0.5 ? 'extra' : 'shield';
+      giveReward(s, p, reward);
+    }
+  } else {
+    p.combo = 0;
   }
-  s.pending.answered = { choice, correct, points, reward };
+  s.pending.answered = { choice, correct, points, reward, combo };
   return s;
 }
 
-export function ackEvent(state) {
+// Level 3+: the player picks the reward after a right answer.
+export function chooseReward(state, kind) {
+  const a = state.pending?.answered;
+  if (!a || a.reward !== 'choose' || !['extra', 'shield'].includes(kind)) return state;
+  const s = clone(state);
+  const p = s.players[s.turn];
+  if (kind === 'shield' && p.shield) return state; // only one shield at a time
+  giveReward(s, p, kind);
+  s.pending.answered.reward = kind;
+  return s;
+}
+
+// Computer's reward choice: a shield if it has none, otherwise an extra roll.
+export const botReward = (state) => (state.players[state.turn].shield ? 'extra' : 'shield');
+
+export function ackEvent(state, rng = Math.random) {
   const pend = state.pending;
   if (!pend || state.phase !== 'AWAIT_ACK') return state;
-  if (pend.kind === 'quiz' && !pend.answered) return state; // must answer first
+  if (pend.kind === 'quiz' && (!pend.answered || pend.answered.reward === 'choose')) return state; // must answer (and choose) first
   const s = clone(state);
   s.pending = null;
-  advance(s);
+  advance(s, rng);
   return s;
 }
 
@@ -279,7 +362,9 @@ export function buildResults(state) {
       accuracy: p.answered ? Math.round((p.correct / p.answered) * 100) : null,
       snakes: p.snakes,
       ladders: p.ladders,
-      shieldsUsed: p.shieldsUsed || 0
+      shieldsUsed: p.shieldsUsed || 0,
+      combos: p.combos || 0,
+      bossHits: p.bossHits || 0
     };
   });
 }

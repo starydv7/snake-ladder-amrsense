@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Screen, Sheet, Dice, Burst, Mascot } from '../components/Layout.jsx';
 import { LANGS, t, getLang } from '../i18n/index.js';
-import { SNAKES, LADDERS, CARD_IDS, boardText } from '../data/board.js';
+import { SNAKE_LESSONS, LADDER_LESSONS, CARD_IDS, lessonText } from '../data/board.js';
+import { LEVELS, PASS_STARS } from '../data/levels.js';
 import { QUESTIONS } from '../data/questions.js';
 import { getQuestion, shuffledOrder } from '../services/QuestionService.js';
 import { speak, stopSpeaking, canSpeak } from '../services/speech.js';
@@ -126,36 +127,35 @@ export function AppSettings({ prefs, setPrefs, completed, onLanguage, onBack }) 
 export function CardsScreen({ collected, onBack }) {
   const [open, setOpen] = useState(null);
   const lang = getLang();
+  const info = (id) => {
+    const snake = id[0] === 's';
+    return { snake, item: snake ? SNAKE_LESSONS[id] : LADDER_LESSONS[id], txt: lessonText(id, lang) };
+  };
+  const have = collected.filter((c) => CARD_IDS.includes(c));
   return (
-    <Screen title={t('cards_title')} subtitle={t('cards_sub', { n: collected.length, total: CARD_IDS.length })} onBack={onBack}>
-      <div className="progress-bar"><i style={{ width: `${(collected.length / CARD_IDS.length) * 100}%` }} /></div>
+    <Screen title={t('cards_title')} subtitle={t('cards_sub', { n: have.length, total: CARD_IDS.length })} onBack={onBack}>
+      <div className="progress-bar"><i style={{ width: `${(have.length / CARD_IDS.length) * 100}%` }} /></div>
       <div className="card-grid">
-        {CARD_IDS.map((id, i) => {
-          const have = collected.includes(id);
-          const snake = id[0] === 's';
-          const cell = Number(id.slice(1));
-          const item = snake ? SNAKES[cell] : LADDERS[cell];
-          const txt = boardText(cell, lang);
+        {CARD_IDS.map((id) => {
+          const got = have.includes(id);
+          const { snake, item, txt } = info(id);
           return (
             <button
               key={id}
-              className={`amr-card ${snake ? 'bad' : 'good'} ${have ? '' : 'locked'}`}
-              style={{ animationDelay: `${i * 0.03}s`, '--c': snake ? item.color : '#12855f' }}
-              disabled={!have}
+              className={`amr-card ${snake ? 'bad' : 'good'} ${got ? '' : 'locked'}`}
+              style={{ '--c': snake ? item.color : '#12855f' }}
+              disabled={!got}
               onClick={() => setOpen(id)}
             >
-              <span className="amr-card-icon">{have ? item.icon : '❔'}</span>
-              <strong>{have ? txt.title : t('card_locked')}</strong>
-              <small>{snake ? `🐍 ${t('card_snake')}` : `🪜 ${t('card_ladder')}`} · {cell}</small>
+              <span className="amr-card-icon">{got ? item.icon : '❔'}</span>
+              <strong>{got ? txt.title : t('card_locked')}</strong>
+              <small>{snake ? `🐍 ${t('card_snake')}` : `🪜 ${t('card_ladder')}`}</small>
             </button>
           );
         })}
       </div>
       {open && (() => {
-        const snake = open[0] === 's';
-        const cell = Number(open.slice(1));
-        const item = snake ? SNAKES[cell] : LADDERS[cell];
-        const txt = boardText(cell, lang);
+        const { snake, item, txt } = info(open);
         return (
           <Sheet tone={snake ? 'snake' : 'ladder'}>
             <div className="event-art">
@@ -175,6 +175,54 @@ export function CardsScreen({ collected, onBack }) {
   );
 }
 
+// ---------- Level map: four worlds joined by a path ----------
+function Stars({ n, size = '1.1rem' }) {
+  return (
+    <span className="stars" style={{ fontSize: size }} aria-label={`${n}/3`}>
+      {[1, 2, 3].map((i) => <i key={i} className={i <= n ? 'on' : ''}>★</i>)}
+    </span>
+  );
+}
+export { Stars };
+
+export function LevelMap({ progress, onPick, onBack }) {
+  const stars = progress.stars || {};
+  return (
+    <Screen title={t('map_title')} subtitle={t('map_sub')} step="1/5" onBack={onBack}>
+      <div className="level-map">
+        <svg className="map-path" viewBox="0 0 100 400" preserveAspectRatio="none" aria-hidden="true">
+          <path d="M30 40 C 90 80, 90 120, 70 140 S 10 200, 30 240 S 90 300, 70 340" fill="none" stroke="#e8c867" strokeWidth="3" strokeDasharray="6 6" strokeLinecap="round" />
+        </svg>
+        {LEVELS.map((L, i) => {
+          const locked = L.n > progress.maxLevel;
+          const best = stars[L.n] || 0;
+          const isNext = !locked && best < PASS_STARS;
+          return (
+            <button
+              key={L.n}
+              disabled={locked}
+              className={`world ${i % 2 ? 'right' : 'left'} ${locked ? 'locked' : ''} ${isNext ? 'next' : ''}`}
+              style={{ '--a': L.frame[0], '--b': L.frame[1] }}
+              onClick={() => onPick(L.n)}
+            >
+              <span className="world-orb">{locked ? '🔒' : L.world}</span>
+              <span className="world-body">
+                <small className="world-name">{t('level_n', { n: L.n })} · {t(`w${L.n}`)}</small>
+                <strong>{t(`lv${L.n}_name`)}</strong>
+                <small className="world-tag">{t(`lv${L.n}_tag`)}</small>
+                {locked
+                  ? <small className="world-lock">🔒 {t('map_lock', { n: L.n - 1 })}</small>
+                  : <Stars n={best} />}
+                {!locked && L.n > 1 && <small className="world-new">✨ {t(`new_l${L.n}`)}</small>}
+              </span>
+              {!locked && <span className="world-play">{t('map_play')} ›</span>}
+            </button>
+          );
+        })}
+      </div>
+    </Screen>
+  );
+}
 // ---------- Daily question ----------
 export const todayKey = (d = new Date()) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 

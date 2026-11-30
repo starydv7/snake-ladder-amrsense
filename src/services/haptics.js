@@ -1,6 +1,7 @@
 // Phone vibration. Uses the native Capacitor plugin in the APK, navigator.vibrate in a browser.
 import { Capacitor } from '@capacitor/core';
 import { Haptics, ImpactStyle, NotificationType } from '@capacitor/haptics';
+import { embedded, post } from './host.js';
 
 let enabled = true;
 export const setHapticsEnabled = (v) => { enabled = !!v; };
@@ -9,6 +10,7 @@ const native = Capacitor.isNativePlatform();
 
 function run(nativeCall, pattern) {
   if (!enabled) return;
+  if (embedded) { post('haptic', { pattern: Array.isArray(pattern) ? pattern : [pattern] }); return; }
   try {
     if (native) nativeCall().catch(() => {});
     else if (navigator.vibrate) navigator.vibrate(pattern);

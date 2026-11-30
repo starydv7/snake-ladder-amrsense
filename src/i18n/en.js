@@ -120,5 +120,21 @@ export default {
   av_doctor_w: 'Doctor (woman)', av_doctor_m: 'Doctor (man)', av_scientist: 'Scientist', av_farmer_w: 'Farmer (woman)', av_farmer_m: 'Farmer (man)', av_teacher: 'Teacher', av_heroine: 'Super heroine', av_hero: 'Superhero',
   av_tiger: 'Tiger', av_lion: 'Lion', av_panda: 'Panda', av_elephant: 'Elephant', av_peacock: 'Peacock', av_cow: 'Cow',
   av_robot: 'Robot', av_alien: 'Alien', av_cyborg: 'Cyborg', av_ufo: 'Spaceship',
-  av_asha: 'ASHA health worker', av_vet: 'Vet', av_champion: 'AMR Champion'
+  av_asha: 'ASHA health worker', av_vet: 'Vet', av_champion: 'AMR Champion',
+
+  // Levels round 3
+  w1: 'Village', w2: 'Hospital', w3: 'Farm', w4: 'Superbug\'s lair',
+  new_l1: 'Learn the basics. A right answer wins a reward card.',
+  new_l2: 'New: 3 right answers in a row = Combo bonus +15 points!',
+  new_l3: 'New: after a right answer, you choose your reward card.',
+  new_l4: 'New: the Superbug boss sits on the board. Land on it and you are pushed back 10 squares!',
+  map_title: 'Choose a level', map_sub: 'Earn ⭐⭐ in a level to open the next world', map_lock: 'Get ⭐⭐ in Level {n}', map_play: 'Play', map_new: 'New',
+  intro_new: 'New in this level', intro_go: 'Let\'s go!',
+  stars_title: 'Your stars', stars_ok: '⭐⭐ earned! Level {n} is open.', stars_need: 'Get ⭐⭐ (60% AMR answers right) to open Level {n}.', stars_tip: 'Answer AMR questions correctly to earn stars.', stars_best: 'Best: {s}',
+  combo: '🔥 Combo x3! +{n} bonus points',
+  choose_title: 'Choose your reward card', choose_extra: '🎲 Extra roll', choose_shield: '🛡️ Vaccine Shield', choose_have: 'You already have a shield',
+  boss_chip: 'Superbug boss · {from} → {to}', boss_title: 'Superbug attack!', boss_text: '{name} landed on the Superbug and was pushed back to square {to}.',
+  boss_fact: 'Superbugs spread when antibiotics are misused. Prevention and wise use keep them away.', boss_btn: 'Got it', boss_moved: '🦠 The Superbug moved to square {n}',
+  boss_block: '{name}\'s Vaccine Shield blocked the Superbug boss!', fx_boss: '🦠 Superbug attack!',
+  gs_level_now: 'Level {n} · {world}', ach_combo: 'Combo Star'
 };

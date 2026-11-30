@@ -725,3 +725,69 @@ html[data-motion="reduce"] .aurora, html[data-motion="reduce"] .sparkles, html[d
 @keyframes calmin { from { opacity: 0; transform: scale(.97); } }
 .sheet *, .sheet > * { animation: none !important; }
 .sheet .burst { display: none; }
+/* =========================================================
+   Round 3: level map, stars, reward choice, Superbug boss
+   ========================================================= */
+.stars { display: inline-flex; gap: 2px; letter-spacing: 0; line-height: 1; }
+.stars i { font-style: normal; color: #e2d6bd; text-shadow: 0 1px 0 #fff; }
+.stars i.on { color: #f2b705; text-shadow: 0 1px 0 #9a6b00, 0 0 8px rgba(242, 183, 5, .45); }
+
+.stars-card { display: flex; flex-direction: column; align-items: center; gap: 6px; text-align: center; }
+.stars-card.pass { border-color: var(--gold-2); background: linear-gradient(180deg, #fff, #fff7df); }
+.stars-card small { font-size: .9rem; line-height: 1.4; }
+
+/* Level map */
+.level-map { position: relative; display: flex; flex-direction: column; gap: 22px; padding: 6px 0 10px; }
+.map-path { position: absolute; inset: 20px 0; width: 100%; height: calc(100% - 40px); z-index: 0; }
+.world {
+  position: relative; z-index: 1; width: 88%; display: flex; align-items: center; gap: 12px; text-align: left;
+  padding: 14px 12px; border-radius: 24px; background: #fff; border: 2px solid color-mix(in srgb, var(--a) 40%, #fff);
+  box-shadow: var(--shadow); transition: transform .15s;
+}
+.world.left { align-self: flex-start; }
+.world.right { align-self: flex-end; }
+.world:active:not(:disabled) { transform: scale(.98); }
+.world.next { border-color: var(--a); box-shadow: 0 0 0 4px color-mix(in srgb, var(--a) 20%, transparent), var(--shadow-lg); }
+.world.locked { background: #f7f1e4; opacity: .8; }
+.world-orb {
+  flex: none; width: 64px; height: 64px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 2rem;
+  background: linear-gradient(150deg, var(--a), var(--b)); border: 3px solid #fff; box-shadow: 0 6px 14px rgba(0, 0, 0, .2), inset 0 6px 10px rgba(255, 255, 255, .25);
+}
+.world.locked .world-orb { background: linear-gradient(150deg, #cfc4ad, #a99c80); filter: grayscale(.4); }
+.world-body { flex: 1; display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.world-body strong { font-size: 1.1rem; }
+.world-name { font-weight: 900; color: var(--a); font-size: .74rem; text-transform: uppercase; letter-spacing: .05em; }
+.world-tag { font-size: .78rem; line-height: 1.3; }
+.world-lock { font-weight: 800; color: #8a6d2c; font-size: .78rem; }
+.world-new { font-size: .74rem; line-height: 1.3; color: #6b5100; background: var(--gold-soft); border-radius: 10px; padding: 4px 8px; margin-top: 2px; }
+.world-play { flex: none; align-self: center; font-weight: 900; font-size: .8rem; color: #fff; padding: 7px 12px; border-radius: 99px; background: linear-gradient(180deg, var(--a), var(--b)); }
+
+/* Level intro */
+.intro-world {
+  align-self: center; width: 96px; height: 96px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 3rem;
+  background: linear-gradient(150deg, var(--a), var(--b)); border: 4px solid #fff; box-shadow: 0 0 0 4px var(--gold-soft), 0 12px 24px rgba(0, 0, 0, .2);
+}
+
+/* Combo and reward choice */
+.combo-card { padding: 10px 12px; border-radius: 14px; font-weight: 900; color: #7a2e00; background: linear-gradient(135deg, #ffe0b2, #ffcc80); border: 1px solid #ffb74d; }
+.choose-reward { display: flex; flex-direction: column; gap: 8px; }
+.btn.reward-pick { min-height: 64px; font-size: 1rem; color: #fff; border: 2px solid rgba(255, 255, 255, .5); white-space: normal; line-height: 1.2; }
+.btn.reward-pick.extra { background: linear-gradient(180deg, #ffb300, #f57c00); box-shadow: 0 5px 0 #b35900; }
+.btn.reward-pick.shield { background: linear-gradient(180deg, #26c6da, #00838f); box-shadow: 0 5px 0 #005f66; }
+.btn.reward-pick:active:not(:disabled) { transform: translateY(3px); box-shadow: 0 2px 0 rgba(0, 0, 0, .3); }
+.btn.reward-pick:disabled { opacity: .45; }
+
+/* Superbug boss on the board (level 4) */
+.boss-bite { transform-box: fill-box; transform-origin: center; transform: scale(1.25); transition: transform .2s; }
+
+/* Close button when the game runs inside the AMRsense app */
+.exit-app { font-size: 1.7rem; font-weight: 900; color: var(--emerald); line-height: 1; padding-bottom: 3px; }
+.home-nav .exit-app + .nav-pill { margin-right: auto; margin-left: 8px; }
+
+/* Never pan sideways (WebView inside the AMRsense app) */
+html, body { overflow-x: hidden; max-width: 100%; }
+.home { overflow-x: hidden; }
+
+.quick-btn { white-space: normal; line-height: 1.15; text-align: left; }
+
+.quick-label { min-width: 0; flex: 0 1 auto; overflow-wrap: anywhere; }

@@ -1,5 +1,5 @@
 import { memo, useMemo } from 'react';
-import { SNAKES, LADDERS } from '../data/board.js';
+import { boardFor } from '../data/board.js';
 import { cellCenter, snakeCenterline, taperedOutline, polyline, START_STRIP } from '../engine/BoardEngine.js';
 import { COLORS } from '../theme.js';
 import { avatarUri, SHAPES } from '../art/avatars.js';
@@ -100,6 +100,18 @@ function Token({ player, pos, hopKey, isCur, slot, shared, idx, ch, shape, slidi
   );
 }
 
+// The Superbug boss (level 4): sits on one square and jumps to a new square after every round.
+function Boss({ pos, ch, active }) {
+  const c = cellCenter(pos, ch);
+  return (
+    <g className="boss" style={{ transform: `translate(${c.x}px, ${c.y}px)`, transition: 'transform .6s ease-in-out' }}>
+      <circle r="4.6" fill="#7cb342" opacity=".28" />
+      <circle r="4.6" fill="none" stroke="#c62828" strokeWidth=".45" strokeDasharray="1 .8" />
+      <image href={avatarUri('superbug')} x="-4.2" y="-4.2" width="8.4" height="8.4" className={active ? 'boss-bite' : ''} />
+    </g>
+  );
+}
+
 function clampCam(cam, W, Hb) {
   if (!cam) return null;
   const z = cam.z;
@@ -110,8 +122,10 @@ function clampCam(cam, W, Hb) {
 
 function BoardSvg({
   players, shown, currentId, quizCells, activeJump, ch = 10, frame = ['#0f8a63', '#065a40'],
-  theme = 'classic', shapes = false, camera = null, trail = [], startLabel = 'START', sliding = null
+  theme = 'classic', shapes = false, camera = null, trail = [], startLabel = 'START', sliding = null,
+  level = 1, boss = null, worldLabel = 'AMRsense'
 }) {
+  const board = boardFor(level);
   const H = 10 * ch;
   const Hb = H + START_STRIP;
   const pal = BOARD_PALETTES[theme] || BOARD_PALETTES.classic;
@@ -171,9 +185,10 @@ function BoardSvg({
           <rect x="-2" y={H} width="104" height={START_STRIP + 2} fill="url(#frame)" />
           {cells}
           <text x="38" y={H + 4.9} fontSize="3.6" fill="#fff" fontWeight="800" letterSpacing=".4">{startLabel}</text>
-          <text x="97" y={H + 4.9} fontSize="3" fill="#ffffffbb" textAnchor="end" fontWeight="700">AMRsense</text>
-          {Object.entries(LADDERS).map(([f, l]) => <Ladder key={`l${f}`} from={+f} to={l.to} ch={ch} active={activeJump === +f} />)}
-          {Object.entries(SNAKES).map(([f, s]) => <Snake key={`s${f}`} from={+f} to={s.to} ch={ch} color={s.color} active={activeJump === +f} />)}
+          <text x="97" y={H + 4.9} fontSize="3" fill="#ffffffcc" textAnchor="end" fontWeight="700">{worldLabel}</text>
+          {Object.entries(board.ladders).map(([f, l]) => <Ladder key={`l${f}`} from={+f} to={l.to} ch={ch} active={activeJump === +f} />)}
+          {Object.entries(board.snakes).map(([f, s]) => <Snake key={`s${f}`} from={+f} to={s.to} ch={ch} color={s.color} active={activeJump === +f} />)}
+          {boss != null && <Boss pos={boss} ch={ch} active={activeJump === boss} />}
           {trail.map((d) => (
             <circle key={d.k} className="trail-dot" cx={d.x} cy={d.y} r="1.6" fill={d.c} />
           ))}

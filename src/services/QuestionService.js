@@ -23,9 +23,11 @@ export function getQuestion(id, language = 'en') {
 
 // Picks an unused question for the chosen difficulty. When the pool is exhausted
 // the used list is reset, so the game never runs out of questions.
-export function pickQuestion(difficulty, usedIds, rng = Math.random) {
+// `categories` limits questions to a level's topics (null = all topics).
+export function pickQuestion(difficulty, usedIds, rng = Math.random, categories = null) {
   const [lo, hi] = DIFFICULTY_RANGE[difficulty] || DIFFICULTY_RANGE.normal;
-  const pool = QUESTIONS.filter((q) => q.difficulty >= lo && q.difficulty <= hi);
+  let pool = QUESTIONS.filter((q) => q.difficulty >= lo && q.difficulty <= hi && (!categories || categories.includes(q.category)));
+  if (pool.length < 12) pool = QUESTIONS.filter((q) => q.difficulty >= lo && q.difficulty <= hi);
   let candidates = pool.filter((q) => !usedIds.includes(q.id));
   let reset = false;
   if (candidates.length === 0) {

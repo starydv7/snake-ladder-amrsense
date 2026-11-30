@@ -8,7 +8,7 @@ const ORBS = [
   { e: '💉', l: '4%', t: '40%', s: 0.9, d: '2s' }
 ];
 
-export default function GameHome({ saved, onPlay, onQuick, onResume, onDiscard, daily, dailyDone, onDaily, cardsCount, cardsTotal, onCards, onSettings }) {
+export default function GameHome({ saved, onPlay, onQuick, onResume, onDiscard, daily, dailyDone, onDaily, cardsCount, cardsTotal, onCards, onSettings, onExitApp }) {
   return (
     <div className="screen home">
       <div className="aurora" aria-hidden="true"><span /><span /><span /></div>
@@ -22,6 +22,7 @@ export default function GameHome({ saved, onPlay, onQuick, onResume, onDiscard, 
       ))}
 
       <div className="home-nav">
+        {onExitApp && <button className="round-btn exit-app" onClick={onExitApp} aria-label="AMRsense">‹</button>}
         <button className="nav-pill" onClick={onCards}>🃏 {t('nav_cards')} <b>{t('cards_count', { n: cardsCount, total: cardsTotal })}</b></button>
         <button className="round-btn" onClick={onSettings} aria-label={t('nav_settings')}>⚙️</button>
       </div>
@@ -76,10 +77,10 @@ export default function GameHome({ saved, onPlay, onQuick, onResume, onDiscard, 
           <small className="quick-title">{t('quick_title')}</small>
           <div className="two-btn">
             <button className="btn ghost-btn quick-btn" onClick={() => onQuick('2p')}>
-              <Avatar id="girl" color="red" size={30} /><Avatar id="boy" color="blue" size={30} className="overlap" /> {t('quick_2p')}
+              <Avatar id="girl" color="red" size={30} /><Avatar id="boy" color="blue" size={30} className="overlap" /><span className="quick-label">{t('quick_2p')}</span>
             </button>
             <button className="btn ghost-btn quick-btn" onClick={() => onQuick('bot')}>
-              <Avatar id="child" color="orange" size={30} /><Avatar id="robot" color="teal" size={30} className="overlap" /> {t('quick_bot')}
+              <Avatar id="child" color="orange" size={30} /><Avatar id="robot" color="teal" size={30} className="overlap" /><span className="quick-label">{t('quick_bot')}</span>
             </button>
           </div>
         </div>

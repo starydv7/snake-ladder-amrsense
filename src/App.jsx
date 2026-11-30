@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import GameHome from './screens/GameHome.jsx';
 import GameMode from './screens/GameMode.jsx';
 import PlayerCount from './screens/PlayerCount.jsx';
@@ -6,7 +6,7 @@ import PlayerSetup from './screens/PlayerSetup.jsx';
 import GameSettings from './screens/GameSettings.jsx';
 import GameBoard from './screens/GameBoard.jsx';
 import GameResults from './screens/GameResults.jsx';
-import { LanguageScreen, AppSettings, CardsScreen, DailySheet, todayKey } from './screens/AppScreens.jsx';
+import { LanguageScreen, AppSettings, CardsScreen, DailySheet, LevelMap, todayKey } from './screens/AppScreens.jsx';
 import { createGame, buildResults, DEFAULT_SETTINGS } from './engine/GameEngine.js';
 import {
   loadGame, saveGame, clearGame, addResult, loadSeen, loadProgress, saveProgress,
@@ -17,10 +17,19 @@ import { setHapticsEnabled } from './services/haptics.js';
 import { stopSpeaking } from './services/speech.js';
 import { emptyPlayers } from './theme.js';
 import { normalizeAvatar } from './art/avatars.js';
-import { applyLevel, MAX_LEVEL } from './data/levels.js';
+import { applyLevel, MAX_LEVEL, starsFor, PASS_STARS } from './data/levels.js';
 import { REWARDS } from './data/rewards.js';
-import { CARD_IDS } from './data/board.js';
-import { setLang, t } from './i18n/index.js';
+import { CARD_IDS, normalizeCard, boardFor } from './data/board.js';
+import { setLang, t, DICTS } from './i18n/index.js';
+import { embedded, hostConfig, exitToApp } from './services/host.js';
+
+// Inside the AMRsense app the app may pass the user's name; player 1 starts with it (still editable).
+const hostName = typeof hostConfig.playerName === 'string' ? hostConfig.playerName.trim().slice(0, 15) : '';
+const setupPlayers = () => {
+  const list = emptyPlayers();
+  if (hostName) list[0].name = hostName;
+  return list;
+};
 
 // App-level preferences. Language starts empty so the user picks it on first launch.
 const DEFAULT_PREFS = {
@@ -55,8 +64,15 @@ function migrate(g) {
     p.shield = !!p.shield;
     p.shieldsUsed = p.shieldsUsed || 0;
   });
-  if (g.pending && (g.pending.kind === 'snake' || g.pending.kind === 'ladder') && g.pending.from == null) g.pending = null;
+  const pend = g.pending;
+  if (pend && ['snake', 'ladder', 'shielded'].includes(pend.kind) && !pend.lesson) {
+    const b = boardFor(g.settings.level || 1);
+    pend.lesson = (pend.kind === 'ladder' ? b.ladders : b.snakes)[pend.from]?.lesson;
+    if (!pend.lesson) { g.pending = null; g.phase = 'AWAIT_ROLL'; }
+  }
+  g.players.forEach((p) => { p.combo = p.combo || 0; p.combos = p.combos || 0; p.bossHits = p.bossHits || 0; });
   g.extraTurn = g.extraTurn || null;
+  g.boss = g.boss || null;
   return g;
 }
 
@@ -73,7 +89,8 @@ export default function App() {
   const [game, setGame] = useState(null);
   const [saved, setSaved] = useState(null);
   const [results, setResults] = useState([]);
-  const [progress, setProgress] = useState({ maxLevel: 1, completed: 0 });
+  const [progress, setProgress] = useState({ maxLevel: 1, completed: 0, stars: {} });
+  const [lastStars, setLastStars] = useState(1);
   const [newRewards, setNewRewards] = useState([]);
   const [cards, setCards] = useState([]);
   const [daily, setDaily] = useState({ last: null, streak: 0, best: 0 });
@@ -89,10 +106,12 @@ export default function App() {
       if (g && g.status === 'in_progress') setSaved(migrate(g));
       setProgress(prog);
       const merged = { ...DEFAULT_PREFS, ...(p || {}) };
+      // Inside the AMRsense app the game follows the app's language.
+      if (hostConfig.language && DICTS[hostConfig.language]) merged.language = hostConfig.language;
       // Earlier test builds saved the white dice; the gold dice is now the default.
       if (!p?.goldDice) { merged.diceSkin = 'gold'; merged.goldDice = true; }
       setPrefsState(merged);
-      setCards(c);
+      setCards([...new Set(c.map(normalizeCard).filter(Boolean))]);
       setDaily(d);
       setCamp(cp);
       setScreen(merged.language ? 'home' : 'language');
@@ -124,9 +143,15 @@ export default function App() {
   const startSetup = () => {
     setMode(null);
     setCount(null);
-    setPlayers(emptyPlayers());
+    setPlayers(setupPlayers());
     setBot(emptyBot());
     setSettings({ ...DEFAULT_SETTINGS, level: progress.maxLevel });
+    setScreen('levels');
+  };
+
+  // Level map: the player picks a world, then sets up the game.
+  const pickLevel = (level) => {
+    setSettings((s) => ({ ...s, level }));
     setScreen('mode');
   };
 
@@ -154,8 +179,8 @@ export default function App() {
   // One tap: ready-made players and the highest unlocked level.
   const quickPlay = (kind) => {
     const list = kind === 'bot'
-      ? [{ name: t('player_n', { n: 1 }), avatar: 'child', color: 'orange' }, { name: t('computer'), avatar: 'robot', color: 'teal', isBot: true }]
-      : [{ name: t('player_n', { n: 1 }), avatar: 'girl', color: 'red' }, { name: t('player_n', { n: 2 }), avatar: 'boy', color: 'blue' }];
+      ? [{ name: hostName || t('player_n', { n: 1 }), avatar: 'child', color: 'orange' }, { name: t('computer'), avatar: 'robot', color: 'teal', isBot: true }]
+      : [{ name: hostName || t('player_n', { n: 1 }), avatar: 'girl', color: 'red' }, { name: t('player_n', { n: 2 }), avatar: 'boy', color: 'blue' }];
     launch(kind === 'bot' ? 'single' : 'local', { ...DEFAULT_SETTINGS, level: progress.maxLevel }, list);
   };
 
@@ -165,12 +190,20 @@ export default function App() {
     setGame(g);
     await clearGame();
     const level = g.settings.level || 1;
-    // Finishing a level unlocks the next level, plus that level's rewards the first time.
+    // Stars come from the human players' AMR answers. 2 stars pass the level:
+    // that unlocks the next level and, the first time, the level's rewards.
+    const stars = starsFor(r);
+    const passed = stars >= PASS_STARS;
+    setLastStars(stars);
     setProgress((p) => {
       const rewards = [];
-      for (let l = p.completed + 1; l <= level; l++) rewards.push(...(REWARDS[l] || []));
+      if (passed) for (let l = p.completed + 1; l <= level; l++) rewards.push(...(REWARDS[l] || []));
       setNewRewards(rewards);
-      const v = { maxLevel: Math.max(p.maxLevel, Math.min(MAX_LEVEL, level + 1)), completed: Math.max(p.completed, level) };
+      const v = {
+        stars: { ...p.stars, [level]: Math.max(p.stars?.[level] || 0, stars) },
+        maxLevel: passed ? Math.max(p.maxLevel, Math.min(MAX_LEVEL, level + 1)) : p.maxLevel,
+        completed: passed ? Math.max(p.completed, level) : p.completed
+      };
       saveProgress(v);
       return v;
     });
@@ -227,6 +260,24 @@ export default function App() {
     setScreen(langReturn);
   };
 
+  // Android back button inside the AMRsense app: go one screen back; on Home, close the game.
+  const backRef = useRef(null);
+  backRef.current = () => {
+    if (dailyOpen) { setDailyOpen(false); return; }
+    const prev = {
+      levels: 'home', mode: 'levels', count: 'mode', setup: mode === 'single' ? 'mode' : 'count', settings: 'setup',
+      appsettings: 'home', cards: 'home', results: 'home', language: prefs.language ? langReturn : null
+    }[screen];
+    if (screen === 'board') { exitToHome(); return; } // the game is already saved
+    if (prev) { setScreen(prev); return; }
+    exitToApp();
+  };
+  useEffect(() => {
+    if (!embedded) return undefined;
+    window.__amrBack = () => backRef.current();
+    return () => { delete window.__amrBack; };
+  }, []);
+
   let view = null;
   switch (screen) {
     case 'loading':
@@ -251,6 +302,7 @@ export default function App() {
             cardsTotal={CARD_IDS.length}
             onCards={() => setScreen('cards')}
             onSettings={() => setScreen('appsettings')}
+            onExitApp={embedded ? exitToApp : null}
           />
           {dailyOpen && (
             <DailySheet
@@ -277,8 +329,11 @@ export default function App() {
     case 'cards':
       view = <CardsScreen collected={cards} onBack={() => setScreen('home')} />;
       break;
+    case 'levels':
+      view = <LevelMap progress={progress} onPick={pickLevel} onBack={() => setScreen('home')} />;
+      break;
     case 'mode':
-      view = <GameMode value={mode} onSelect={selectMode} onBack={() => setScreen('home')} onNext={afterMode} />;
+      view = <GameMode value={mode} onSelect={selectMode} onBack={() => setScreen('levels')} onNext={afterMode} />;
       break;
     case 'count':
       view = <PlayerCount mode={mode} count={count} onSelect={setCount} onBack={() => setScreen('mode')} onNext={() => setScreen('setup')} />;
@@ -321,6 +376,8 @@ export default function App() {
           results={results}
           level={game.settings.level || 1}
           mode={game.mode}
+          stars={lastStars}
+          nextOpen={progress.maxLevel > (game.settings.level || 1)}
           newRewards={newRewards}
           camp={camp}
           onResetCamp={resetCamp}
