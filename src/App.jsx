@@ -21,7 +21,7 @@ import { applyLevel, MAX_LEVEL, starsFor, PASS_STARS } from './data/levels.js';
 import { REWARDS } from './data/rewards.js';
 import { CARD_IDS, normalizeCard, boardFor } from './data/board.js';
 import { setLang, t, DICTS } from './i18n/index.js';
-import { embedded, hostConfig, exitToApp } from './services/host.js';
+import { embedded, hostConfig, exitToApp, post as postToApp } from './services/host.js';
 
 // Inside the AMRsense app the app may pass the user's name; player 1 starts with it (still editable).
 const hostName = typeof hostConfig.playerName === 'string' ? hostConfig.playerName.trim().slice(0, 15) : '';
@@ -186,6 +186,13 @@ export default function App() {
 
   const finishGame = useCallback(async (g) => {
     const r = buildResults(g);
+    // Inside the AMRsense app: send the logged-in player's points and win to the app,
+    // which saves them (SQLite) and syncs them to the server. Player 1 is the logged-in user.
+    // Classroom / camp games are team games on the facilitator's phone, so they are not sent.
+    const me = r.find((x) => x.id === 'p1' && !x.isBot);
+    if (embedded && me && g.mode !== 'camp') {
+      postToApp('gameResult', { clientGameId: g.id, points: Math.max(0, Math.round(me.points || 0)), won: me.rank === 1 });
+    }
     setResults(r);
     setGame(g);
     await clearGame();
