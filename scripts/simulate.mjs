@@ -1,6 +1,6 @@
 // Headless engine check: plays many full games and asserts the rules from the design.
 import assert from 'node:assert/strict';
-import { createGame, roll, ackEvent, answerQuiz, botChoice, buildResults, skipTurn, correctIndex, chooseReward, botReward, DEFAULT_SETTINGS } from '../src/engine/GameEngine.js';
+import { createGame, roll, ackEvent, answerQuiz, botChoice, buildResults, skipTurn, correctIndex, chooseReward, botReward, canUsePower, usePower, DEFAULT_SETTINGS } from '../src/engine/GameEngine.js';
 import { applyLevel, LEVELS, starsFor, COMBO_POINTS, BOSS_BACK } from '../src/data/levels.js';
 import { getQuestion } from '../src/services/QuestionService.js';
 import { SNAKES, LADDERS, SNAKE_LESSONS, LADDER_LESSONS, boardFor, normalizeCard, CARD_IDS } from '../src/data/board.js';
@@ -284,6 +284,154 @@ for (const level of [1, 2, 3, 4]) {
   assert.equal(starsFor([r(5, 4)]), 3);
   assert.equal(starsFor([r(2, 2)]), 2, '3 stars needs at least 3 answers');
   assert.equal(starsFor([r(4, 1), r(10, 10, true)]), 1, 'computer answers do not count');
+}
+
+// ---------- Coins, Mystery Box, Immunity Buddies ----------
+{
+  const E = await import('../src/engine/economy.js');
+  const { PETS, PET_IDS, petStage } = await import('../src/data/pets.js');
+  const { CATALOG } = await import('../src/data/collectibles.js');
+  const { petSvg } = await import('../src/art/pets.js');
+  const { DICTS } = await import('../src/i18n/index.js');
+  assert.equal(PETS.length, 45, '45 buddies');
+  assert.equal(new Set(PET_IDS).size, 45);
+  for (const id of PET_IDS) {
+    for (const st of [0, 1, 2, 3]) { const s = petSvg(id, st, st === 1); assert.ok(s.startsWith('<svg') && !s.includes('undefined') && !s.includes('NaN'), 'pet art ' + id + st); }
+    for (const l of ['en', 'hi', 'kn']) assert.ok(DICTS[l]['pet_' + id], `pet name ${l} ${id}`);
+  }
+  for (const [slot, list] of Object.entries(CATALOG)) for (const it of list) {
+    const key = { dice: 'dice_', acc: 'acc_', trail: 'trail_', dance: 'dance_', pet: 'pet_' }[slot] + it.id;
+    for (const l of ['en', 'hi', 'kn']) assert.ok(DICTS[l][key], `item name ${l} ${key}`);
+  }
+  for (const pw of ['lucky', 'plusOne', 'halfSnake', 'roar', 'hint', 'fifty', 'retry']) for (const l of ['en', 'hi', 'kn']) assert.ok(DICTS[l]['pw_' + pw] && DICTS[l]['pw_' + pw + '_x'], 'power text ' + l + pw);
+
+  // Broken saved data is repaired, never crashes
+  for (const bad of [null, 42, 'x', { coins: -50, boxes: 'a', pets: { nope: 1, cat: { xp: -3 } }, owned: { dice: ['diamond', 'fake'] }, equipped: { acc: 'crown' }, activePet: 'nope', eggs: [{ pet: 'cat' }, { pet: 'dog', progress: 9 }, 5] }]) {
+    const s = E.sanitizeInventory(bad);
+    assert.ok(s.coins >= 0 && Number.isInteger(s.boxes));
+    if (bad && typeof bad === 'object') {
+      assert.deepEqual(s.owned.dice, ['diamond']); assert.equal(s.equipped.acc, null, 'cannot wear what you do not own');
+      assert.equal(s.activePet, 'cat'); assert.equal(s.pets.cat.xp, 0);
+      assert.deepEqual(s.eggs.map((e) => e.pet), ['dog'], 'egg of an owned pet removed'); assert.equal(s.eggs[0].progress, E.EGG_HATCH - 1);
+    }
+  }
+
+  // Starter, game rewards (once per game id), daily limit for repeat boxes, camp/bot give nothing
+  let inv = E.emptyInventory();
+  assert.equal(E.chooseStarter(inv, 'lion', '2026-12-01'), inv, 'lion is not a starter');
+  inv = E.chooseStarter(inv, 'cat', '2026-12-01');
+  assert.equal(inv.activePet, 'cat'); assert.equal(E.chooseStarter(inv, 'dog', '2026-12-01'), inv, 'only one free starter');
+  const me = { correct: 4, ladders: 2, rank: 1, isBot: false };
+  let r = E.rewardGame(inv, { gameId: 'g1', mode: 'local', level: 1, stars: 3, passed: true, me, today: '2026-12-01' });
+  assert.equal(r.summary.coins, 4 * 5 + 2 * 2 + 20 + 30); assert.equal(r.summary.boxes, 2, 'first pass + first 3 stars');
+  assert.equal(r.inv.pets.cat.xp, 4 + E.FEED.winXp, 'right answers + win bonus');
+  assert.equal(r.summary.fed, true); assert.equal(r.inv.fedOn, '2026-12-01');
+  { // feeding from a game: right answer, win, or 100+ points; 100+ points gives bonus growth
+    const base = { ...E.emptyInventory(), pets: { dog: { xp: 0 } }, activePet: 'dog', fedOn: '2026-11-01' };
+    const g = (m, id) => E.rewardGame(base, { gameId: id, mode: 'local', level: 1, stars: 1, passed: false, me: m, today: '2026-12-05' });
+    const big = g({ correct: 0, ladders: 0, rank: 2, points: 120 }, 'f1');
+    assert.equal(big.inv.fedOn, '2026-12-05'); assert.equal(big.inv.pets.dog.xp, E.FEED.pointsXp, '100+ points = bonus food');
+    const win = g({ correct: 0, ladders: 0, rank: 1, points: 60 }, 'f2');
+    assert.equal(win.inv.fedOn, '2026-12-05'); assert.equal(win.inv.pets.dog.xp, E.FEED.winXp);
+    const both = g({ correct: 1, ladders: 0, rank: 1, points: 150 }, 'f3');
+    assert.equal(both.inv.pets.dog.xp, 1 + E.FEED.winXp + E.FEED.pointsXp);
+    const none = g({ correct: 0, ladders: 1, rank: 2, points: 40 }, 'f4');
+    assert.equal(none.inv.fedOn, '2026-11-01', 'no right answer, no win, under 100: not fed'); assert.equal(none.summary.fed, undefined);
+    assert.equal(E.isAsleep(base, '2026-12-05'), true); assert.equal(E.isAsleep(big.inv, '2026-12-05'), false, 'a game wakes the buddy');
+  }
+  const again = E.rewardGame(r.inv, { gameId: 'g1', mode: 'local', level: 1, stars: 3, passed: true, me, today: '2026-12-01' });
+  assert.equal(again.inv, r.inv); assert.equal(again.summary.already, true, 'same game never rewarded twice');
+  inv = r.inv;
+  for (let i = 2; i <= 6; i++) inv = E.rewardGame(inv, { gameId: 'g' + i, mode: 'local', level: 1, stars: 2, passed: true, me: { ...me, rank: 2 }, today: '2026-12-01' }).inv;
+  assert.equal(inv.boxes, 2 + E.DAILY_GAME_BOXES, 'repeat passes capped per day');
+  inv = E.rewardGame(inv, { gameId: 'g7', mode: 'local', level: 1, stars: 2, passed: true, me, today: '2026-12-02' }).inv;
+  assert.equal(inv.boxes, 3 + E.DAILY_GAME_BOXES, 'new day, new repeat box');
+  assert.equal(E.rewardGame(inv, { gameId: 'c1', mode: 'camp', level: 1, stars: 3, passed: true, me, today: '2026-12-02' }).inv, inv, 'camp gives nothing');
+  assert.equal(E.rewardGame(inv, { gameId: 'b1', mode: 'single', level: 1, stars: 3, passed: true, me: { ...me, isBot: true }, today: '2026-12-02' }).inv, inv, 'bot gives nothing');
+
+  // Daily: once per date, feeds the buddy, 7-day streak box, sleeping rule
+  let d = E.rewardDaily(inv, { date: '2026-12-03', correct: false, streak: 7 });
+  assert.equal(d.summary.coins, 10 + 50); assert.equal(d.summary.boxes, 1); assert.equal(d.inv.fedOn, '2026-12-03');
+  assert.equal(E.rewardDaily(d.inv, { date: '2026-12-03', correct: true, streak: 7 }).summary.already, true);
+  assert.equal(E.isAsleep(d.inv, '2026-12-04'), false, 'awake the day after');
+  assert.equal(E.isAsleep(d.inv, '2026-12-05'), true, 'sleeps after a missed day');
+  assert.equal(E.shiftDay('2026-03-01', -1), '2026-02-28');
+
+  // Buying, opening: never duplicates, pity guarantee, refunds coins when everything is owned
+  let poor = { ...E.emptyInventory(), coins: 99 };
+  assert.equal(E.buyBox(poor).error, 'coins');
+  let rich = E.buyBox({ ...E.emptyInventory(), coins: 250 }).inv;
+  assert.equal(rich.coins, 150); assert.equal(rich.boxes, 1);
+  assert.equal(E.openBox(E.emptyInventory()).error, 'noBox');
+  let box = { ...E.emptyInventory(), boxes: 99 };
+  const seen = new Set();
+  let sinceEpic = 0;
+  for (let i = 0; i < 99; i++) {
+    const o = E.openBox(box, lcg(1000 + i));
+    box = o.inv;
+    const p = o.prize;
+    if (p.type !== 'coins' && p.type !== 'boost') { const k = p.type + p.id; assert.ok(!seen.has(k), 'no duplicate ' + k); seen.add(k); }
+    sinceEpic = p.rarity === 'epic' || p.rarity === 'legendary' ? 0 : sinceEpic + 1;
+    assert.ok(sinceEpic < E.PITY, 'pity: epic+ within 10 boxes');
+  }
+  assert.equal(box.boxes, 0);
+  const full = E.sanitizeInventory({ ...E.emptyInventory(), boxes: 3, shieldBoost: 5, owned: Object.fromEntries(['dice', 'acc', 'trail', 'dance'].map((s) => [s, CATALOG[s].map((x) => x.id)])), pets: Object.fromEntries(PET_IDS.map((id) => [id, { xp: 0 }])) });
+  const o3 = E.openBox(full, () => 0.01);
+  assert.equal(o3.prize.type, 'coins'); assert.ok(o3.inv.coins > 0, 'everything owned -> coins');
+
+  // Eggs hatch after 3 right answers, the active buddy grows through stages
+  let eg = { ...E.emptyInventory(), eggs: [{ pet: 'lion', progress: 0 }, { pet: 'owl', progress: 0 }] };
+  eg = E.rewardGame(eg, { gameId: 'e1', mode: 'local', level: 1, stars: 1, passed: false, me: { correct: 4, ladders: 0, rank: 2 }, today: '2026-12-01' }).inv;
+  assert.ok(eg.pets.lion, 'egg hatched'); assert.equal(eg.activePet, 'lion', 'first hatched buddy becomes active');
+  assert.equal(eg.eggs[0].progress, 1, 'extra answers go to the next egg'); assert.deepEqual(eg.newHatch, ['lion']);
+  assert.equal(petStage(14), 0); assert.equal(petStage(15), 1); assert.equal(petStage(50), 2); assert.equal(petStage(120), 3);
+
+  // Equip only owned; boost used once at game start
+  assert.equal(E.equip(E.emptyInventory(), 'acc', 'crown').equipped.acc, null);
+  let bo = E.armBoost({ ...E.emptyInventory(), shieldBoost: 1 }, true);
+  assert.equal(bo.boostArmed, true);
+  const used = E.consumeBoost(bo); assert.equal(used.used, true); assert.equal(used.inv.shieldBoost, 0);
+  assert.equal(E.consumeBoost(used.inv).used, false);
+  assert.equal(E.armBoost(E.emptyInventory(), true).boostArmed, false, 'no boost to arm');
+}
+
+// ---------- Buddy powers in the game ----------
+{
+  const owner = (powers) => createGame({ mode: 'local', settings: { ...DEFAULT_SETTINGS, questionFrequency: 'learning' }, players: [{ name: 'A', avatar: 'girl', color: 'red', pet: 'cat', powers }, { name: 'B', avatar: 'boy', color: 'blue' }] });
+  // lucky: 2 dice, keep the bigger; once only
+  let g = owner(['lucky']);
+  g = usePower(g, 'lucky'); assert.deepEqual(g.players[0].powers, []); assert.equal(usePower(g, 'lucky'), g, 'once per game');
+  g = roll(g, () => 0.99, 1); assert.equal(g.lastMove.dice, 6); assert.deepEqual(g.lastMove.luckyDice, [1, 6]);
+  // plusOne
+  g = owner(['plusOne']); g = usePower(g, 'plusOne'); g = roll(g, Math.random, 2);
+  assert.equal(g.players[0].position, 3); assert.equal(g.lastMove.bonus, 1);
+  // halfSnake: snake 30 -> 10 becomes 30 -> 20; armed until a snake comes
+  g = owner(['halfSnake']); g.players[0].position = 24; g = usePower(g, 'halfSnake'); g = roll(g, Math.random, 6);
+  assert.equal(g.players[0].position, 20); assert.equal(g.pending.half, true);
+  // roar without boss = shield; cannot when already shielded
+  g = owner(['roar']); g = usePower(g, 'roar'); assert.equal(g.players[0].shield, true);
+  g = owner(['roar']); g.players[0].shield = true; assert.equal(canUsePower(g, 'roar'), false);
+  // roar on level 4 chases the boss
+  g = createGame({ mode: 'local', settings: applyLevel({ ...DEFAULT_SETTINGS, level: 4 }), players: [{ name: 'A', avatar: 'girl', color: 'red', pet: 'lion', powers: ['roar'] }, { name: 'B', avatar: 'boy', color: 'blue' }] });
+  const bp = g.boss.pos; g = usePower(g, 'roar'); assert.notEqual(g.boss.pos, bp); assert.ok(boardFor(4).bossCells.includes(g.boss.pos));
+  // quiz powers: fifty hides 2 wrong answers (they cannot be chosen), hint, retry replaces a wrong answer
+  g = owner(['fifty', 'hint', 'retry']);
+  const qc = boardFor(1).quizCells[0]; g.players[0].position = qc - 1; g = roll(g, Math.random, 1);
+  assert.equal(g.pending.kind, 'quiz'); assert.equal(canUsePower(g, 'retry'), false, 'retry only after a wrong answer');
+  g = usePower(g, 'fifty'); assert.equal(g.pending.hidden.length, 2);
+  const q = getQuestion(g.pending.questionId); const right = correctIndex(g.pending, q);
+  assert.ok(!g.pending.hidden.includes(right), 'right answer never removed');
+  assert.equal(answerQuiz(g, g.pending.hidden[0]), g, 'removed answer cannot be chosen');
+  g = usePower(g, 'hint'); assert.equal(g.pending.hint, true);
+  const wrong = [0, 1, 2, 3].find((i) => i !== right && !g.pending.hidden.includes(i));
+  g = answerQuiz(g, wrong); assert.equal(g.players[0].answered, 1);
+  g = usePower(g, 'retry'); assert.equal(g.pending.answered, null); assert.equal(g.players[0].answered, 0);
+  g = answerQuiz(g, right); assert.equal(g.players[0].correct, 1); assert.equal(g.players[0].answered, 1, 'counted once');
+  assert.equal(canUsePower(g, 'retry'), false);
+  // the other player and bots cannot use powers
+  g = owner(['lucky']); g.turn = 1; assert.equal(canUsePower(g, 'lucky'), false);
+  const bot = createGame({ mode: 'single', settings: DEFAULT_SETTINGS, players: [{ name: 'A', avatar: 'girl', color: 'red' }, { name: 'C', avatar: 'robot', color: 'blue', isBot: true, pet: 'cat', powers: ['lucky'] }] });
+  assert.deepEqual(bot.players[1].powers, [], 'bots get no powers');
 }
 
 console.log(`OK: ${games} full games + rule checks passed`);

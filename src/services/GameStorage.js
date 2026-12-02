@@ -95,6 +95,10 @@ export const loadCards = async () => ((await get('cards')) || {}).ids || [];
 export const saveDaily = (d) => set('daily', { ...d, updatedAt: Date.now() });
 export const loadDaily = async () => (await get('daily')) || { last: null, streak: 0, best: 0, correct: null };
 
+// Coins, boxes, collection and Immunity Buddies (repaired by sanitizeInventory on load).
+export const saveInventory = (inv) => set('inventory', { ...inv, updatedAt: Date.now() });
+export const loadInventory = async () => (await get('inventory')) || null;
+
 // Classroom / health camp scoreboard (kept across games until reset).
 export const saveCamp = (c) => set('camp', { ...c, updatedAt: Date.now() });
 export const loadCamp = async () => (await get('camp')) || { games: 0, teams: {} };

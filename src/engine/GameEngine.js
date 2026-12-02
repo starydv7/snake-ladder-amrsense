@@ -21,6 +21,8 @@ import { pickQuestion, shuffledOrder, QUESTION_LIMITS, getQuestion } from '../se
  *             It moves after every round, to a square just ahead of the leader.
  */
 
+const ALL_POWERS = ['lucky', 'plusOne', 'halfSnake', 'roar', 'hint', 'fifty', 'retry'];
+
 export const DEFAULT_SETTINGS = {
   difficulty: 'normal',
   questionFrequency: 'standard',
@@ -80,11 +82,20 @@ export function createGame({ mode, settings, players, seen = [] }) {
       correct: 0,
       snakes: 0,
       ladders: 0,
-      shield: false,
+      shield: !!p.boostShield,
       shieldsUsed: 0,
       combo: 0,
       combos: 0,
-      bossHits: 0
+      bossHits: 0,
+      // Player 1's extras from the collection (accessory, trail, win dance, buddy and its powers).
+      acc: p.acc || null,
+      trail: p.trail || null,
+      dance: p.dance || null,
+      pet: !p.isBot && p.pet ? p.pet : null,
+      petStage: p.petStage || 0,
+      powers: !p.isBot && Array.isArray(p.powers) ? p.powers.filter((x) => ALL_POWERS.includes(x)) : [],
+      armed: {},
+      powersUsed: 0
     })),
     turn: 0,
     phase: 'AWAIT_ROLL',
@@ -168,10 +179,23 @@ export function roll(state, rng = Math.random, forcedDice) {
     const humans = s.players.filter((x) => !x.isBot).map((x) => x.position);
     if (humans.length && p.position - Math.max(...humans) > 10) dice = Math.min(dice, rollDie(rng));
   }
+  // Buddy powers armed before this roll.
+  const armed = p.armed || (p.armed = {});
+  let luckyDice = null;
+  if (armed.lucky) {
+    const second = rollDie(rng);
+    luckyDice = [dice, second];
+    dice = Math.max(dice, second);
+    delete armed.lucky;
+  }
+  const stepBonus = armed.plusOne ? 1 : 0;
+  delete armed.plusOne;
   s.moveNo += 1;
   const id = `m${s.moveNo}`;
   const from = p.position;
-  const mv = computeMove(from, dice, s.settings.winningRule);
+  const mv = computeMove(from, dice + stepBonus, s.settings.winningRule);
+  let half = false;
+  let snakeTo = null;
 
   let to = mv.landing;
   let jump = null;
@@ -193,8 +217,15 @@ export function roll(state, rng = Math.random, forcedDice) {
     } else if (snake) {
       jump = 'snake';
       to = snake.to;
+      snakeTo = snake.to;
+      if (armed.halfSnake) {
+        // Slow slide (buddy power): only half the way down.
+        to = mv.landing - Math.ceil((mv.landing - snake.to) / 2);
+        half = true;
+        delete armed.halfSnake;
+      }
       p.snakes += 1;
-      pending = { id, kind: 'snake', from: mv.landing, to, lesson: snake.lesson, icon: snake.icon, color: snake.color };
+      pending = { id, kind: 'snake', from: mv.landing, to, lesson: snake.lesson, icon: snake.icon, color: snake.color, half };
     } else if (ladder) {
       jump = 'ladder';
       to = ladder.to;
@@ -236,7 +267,7 @@ export function roll(state, rng = Math.random, forcedDice) {
     pending = { id, kind: 'finish', rank: p.rank, bonus, via: jump };
   }
 
-  s.lastMove = { id, playerId: p.id, dice, from, path: mv.path, landing: mv.landing, to, jump, blocked: mv.blocked };
+  s.lastMove = { id, playerId: p.id, dice, from, path: mv.path, landing: mv.landing, to, jump, blocked: mv.blocked, luckyDice, bonus: stepBonus, half, snakeTo };
   s.history.push({ ...s.lastMove, at: Date.now() });
 
   if (pending) {
@@ -276,6 +307,8 @@ function giveReward(s, p, reward) {
 export function answerQuiz(state, choice, rng = Math.random) {
   const pend = state.pending;
   if (!pend || pend.kind !== 'quiz' || pend.answered || state.phase !== 'AWAIT_ACK') return state;
+  if (!Number.isInteger(choice) || choice < 0 || choice >= pend.order.length) return state;
+  if (pend.hidden && pend.hidden.includes(choice)) return state; // removed by 50-50
   const q = getQuestion(pend.questionId, state.settings.language);
   const s = clone(state);
   const p = s.players[s.turn];
@@ -317,6 +350,90 @@ export function chooseReward(state, kind) {
   if (kind === 'shield' && p.shield) return state; // only one shield at a time
   giveReward(s, p, kind);
   s.pending.answered.reward = kind;
+  return s;
+}
+
+// ---------- Buddy powers (player 1, once each per game) ----------
+// Before a roll: lucky (2 dice, keep the bigger), plusOne (+1 square), halfSnake (next snake only
+// halfway), roar (level 4: chase the boss far away; other levels: a Vaccine Shield).
+// During a question: hint, fifty (remove 2 wrong answers), retry (try a wrong answer again).
+export function canUsePower(state, power) {
+  if (!state || state.status !== 'in_progress') return false;
+  const p = state.players[state.turn];
+  if (!p || p.isBot || !Array.isArray(p.powers) || !p.powers.includes(power)) return false;
+  const armed = p.armed || {};
+  const pend = state.pending;
+  switch (power) {
+    case 'lucky':
+    case 'plusOne':
+    case 'halfSnake':
+      return state.phase === 'AWAIT_ROLL' && !armed[power];
+    case 'roar':
+      return state.phase === 'AWAIT_ROLL' && (state.boss ? true : !p.shield);
+    case 'hint':
+      return state.phase === 'AWAIT_ACK' && pend?.kind === 'quiz' && !pend.answered && !pend.hint;
+    case 'fifty':
+      return state.phase === 'AWAIT_ACK' && pend?.kind === 'quiz' && !pend.answered && !pend.hidden;
+    case 'retry':
+      return state.phase === 'AWAIT_ACK' && pend?.kind === 'quiz' && !!pend.answered && !pend.answered.correct && !pend.retried;
+    default:
+      return false;
+  }
+}
+
+export function usePower(state, power, rng = Math.random) {
+  if (!canUsePower(state, power)) return state;
+  const s = clone(state);
+  const p = s.players[s.turn];
+  p.powers.splice(p.powers.indexOf(power), 1);
+  p.powersUsed = (p.powersUsed || 0) + 1;
+  p.armed = p.armed || {};
+  const pend = s.pending;
+  switch (power) {
+    case 'lucky':
+    case 'plusOne':
+    case 'halfSnake':
+      p.armed[power] = true;
+      break;
+    case 'roar':
+      if (s.boss) {
+        // The boss runs far ahead of the leader (or to the free square furthest away).
+        const cells = boardOf(s).bossCells;
+        const taken = new Set(s.players.map((x) => x.position));
+        const leader = Math.max(0, ...s.players.filter((x) => x.status === 'active').map((x) => x.position));
+        const far = cells.filter((c) => c >= leader + 15 && !taken.has(c) && c !== s.boss.pos);
+        const free = cells.filter((c) => !taken.has(c) && c !== s.boss.pos);
+        const options = far.length ? far : free.slice(-3);
+        if (options.length) s.boss.pos = options[Math.floor(rng() * options.length)];
+        s.roared = { by: p.id, to: s.boss.pos, moveNo: s.moveNo };
+      } else {
+        p.shield = true;
+        s.roared = { by: p.id, shield: true, moveNo: s.moveNo };
+      }
+      break;
+    case 'hint':
+      pend.hint = true;
+      break;
+    case 'fifty': {
+      const q = getQuestion(pend.questionId, s.settings.language);
+      const right = correctIndex(pend, q);
+      const wrong = pend.order.map((_, i) => i).filter((i) => i !== right);
+      for (let i = wrong.length - 1; i > 0; i--) {
+        const j = Math.floor(rng() * (i + 1));
+        [wrong[i], wrong[j]] = [wrong[j], wrong[i]];
+      }
+      pend.hidden = wrong.slice(0, 2).sort((a, b) => a - b);
+      break;
+    }
+    case 'retry':
+      // The wrong answer is replaced by the new one, so it is counted only once.
+      p.answered = Math.max(0, p.answered - 1);
+      pend.answered = null;
+      pend.retried = true;
+      break;
+    default:
+      break;
+  }
   return s;
 }
 
@@ -364,7 +481,8 @@ export function buildResults(state) {
       ladders: p.ladders,
       shieldsUsed: p.shieldsUsed || 0,
       combos: p.combos || 0,
-      bossHits: p.bossHits || 0
+      bossHits: p.bossHits || 0,
+      powersUsed: p.powersUsed || 0
     };
   });
 }

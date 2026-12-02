@@ -21,7 +21,7 @@ function RewardChip({ r }) {
   );
 }
 
-export default function GameResults({ results, level, mode, stars = 1, nextOpen = false, newRewards = [], camp, onResetCamp, onReplay, onNextLevel, onHome, onNotice }) {
+export default function GameResults({ results, level, mode, stars = 1, nextOpen = false, newRewards = [], camp, onResetCamp, onReplay, onNextLevel, onHome, onNotice, extra = null }) {
   const confetti = useMemo(
     () => Array.from({ length: 40 }, (_, i) => ({
       left: `${(i * 97) % 100}%`,
@@ -109,6 +109,8 @@ export default function GameResults({ results, level, mode, stars = 1, nextOpen 
           <Stars n={stars} size="2.6rem" />
           <small>{passed ? (hasNext ? t('stars_ok', { n: next.n }) : t('res_all')) : t('stars_tip')}</small>
         </section>
+
+        {extra}
 
         {newRewards.length > 0 && (
           <section className="card unlock-card">

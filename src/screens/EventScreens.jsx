@@ -4,6 +4,7 @@ import { getQuestion } from '../services/QuestionService.js';
 import { correctIndex } from '../engine/GameEngine.js';
 import { lessonText } from '../data/board.js';
 import { COMBO_POINTS } from '../data/levels.js';
+import { POWER_ICON } from '../data/pets.js';
 import { speak, stopSpeaking } from '../services/speech.js';
 import { t, getLang } from '../i18n/index.js';
 
@@ -28,7 +29,7 @@ function Who({ player, children }) {
   );
 }
 
-export function QuizScreen({ game, player, canAnswer, onAnswer, onChoose, onContinue, readAloud }) {
+export function QuizScreen({ game, player, canAnswer, onAnswer, onChoose, onContinue, readAloud, powers = [], onPower }) {
   const lang = getLang();
   const pend = game.pending;
   const q = getQuestion(pend.questionId, lang);
@@ -45,16 +46,25 @@ export function QuizScreen({ game, player, canAnswer, onAnswer, onChoose, onCont
         <span className="who"><Avatar id={player.avatar} color={player.color} size={26} /> {player.name}</span>
       </div>
       <h2 className="question">{q.q}</h2>
-      {game.settings.difficulty === 'easy' && !done && <p className="hint-box">💡 {q.hint}</p>}
+      {(game.settings.difficulty === 'easy' || pend.hint) && !done && <p className="hint-box">💡 {q.hint}</p>}
+      {canAnswer && powers.length > 0 && (
+        <div className="power-chips">
+          {powers.map((pw) => (
+            <button key={pw} className="power-chip" onClick={() => onPower(pw)}>{POWER_ICON[pw]} {t(`pw_${pw}`)}</button>
+          ))}
+        </div>
+      )}
       <div className="options">
         {pend.order.map((origIdx, i) => {
           let cls = 'option';
+          const gone = !done && pend.hidden && pend.hidden.includes(i);
+          if (gone) cls += ' removed';
           if (done) {
             if (i === right) cls += ' correct';
             else if (i === done.choice) cls += ' wrong';
           }
           return (
-            <button key={i} className={cls} disabled={!canAnswer || !!done} onClick={() => onAnswer(i)}>
+            <button key={i} className={cls} disabled={!canAnswer || !!done || gone} onClick={() => onAnswer(i)}>
               <span className="letter">{'ABCD'[i]}</span>
               {q.options[origIdx]}
             </button>
@@ -105,6 +115,7 @@ export function SnakeAlert({ pend, player, canContinue, onContinue, readAloud, i
       <span className="chip bad">{t('snake_chip', { from: pend.from, to: pend.to })}</span>
       <h2>{txt.title}</h2>
       <Who player={player}>{txt.label}</Who>
+      {pend.half && <span className="chip good">{t('pw_half_note')}</span>}
       <div className="fact-box bad">
         <strong>{t('lesson')}</strong>
         <p>{txt.fact}</p>
@@ -177,7 +188,7 @@ export function FinishModal({ pend, player, canContinue, onContinue, readAloud }
       </div>
       <Sheet tone="ladder">
         <div className="event-art">
-          <Avatar id={player.avatar} color={player.color} size={104} className="winner-av" />
+          <Avatar id={player.avatar} color={player.color} size={104} acc={player.acc} className={`winner-av ${player.dance ? `dance-${player.dance}` : ''}`} />
           <span className="event-icon good">{medal}</span>
         </div>
         <h2>{t('finish_title', { name: player.name })}</h2>
