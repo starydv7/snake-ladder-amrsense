@@ -13,7 +13,7 @@ import {
   loadPrefs, savePrefs, loadCards, saveCards, loadDaily, saveDaily, loadCamp, saveCamp, loadInventory, saveInventory
 } from './services/GameStorage.js';
 import { sanitizeInventory, emptyInventory, rewardGame, rewardDaily, consumeBoost, ownerExtras } from './engine/economy.js';
-import { BuddyScreen, TreasureScreen, HomeTiles, RewardsCard } from './screens/BuddyScreens.jsx';
+import { BuddyScreen, TreasureScreen, HomeTiles, RewardsCard, WinParty, FlowerRain } from './screens/BuddyScreens.jsx';
 import { petStage } from './data/pets.js';
 import { setSoundEnabled, setMusicEnabled } from './services/sound.js';
 import { setHapticsEnabled } from './services/haptics.js';
@@ -455,7 +455,28 @@ export default function App() {
           onNextLevel={nextLevel}
           onHome={() => { setSaved(null); setScreen('home'); }}
           onNotice={showNotice}
-          extra={<RewardsCard summary={gameRewards} onOpenBox={() => { setTreasureReturn('results'); setScreen('treasure'); }} />}
+          extra={(
+            <>
+              {/* Player 1 won with a buddy: the party continues on the results screen. */}
+              {results[0]?.id === 'p1' && !results[0]?.isBot && game.players[0]?.pet && (
+                <>
+                  <FlowerRain count={30} />
+                  <section className="card party-card">
+                    <WinParty
+                      pet={game.players[0].pet}
+                      stage={game.players[0].petStage || 0}
+                      avatar={game.players[0].avatar}
+                      color={game.players[0].color}
+                      acc={game.players[0].acc}
+                      title={t('win_party_res', { name: game.players[0].name, pet: t(`pet_${game.players[0].pet}`) })}
+                      sound={false}
+                    />
+                  </section>
+                </>
+              )}
+              <RewardsCard summary={gameRewards} onOpenBox={() => { setTreasureReturn('results'); setScreen('treasure'); }} />
+            </>
+          )}
         />
       );
       break;

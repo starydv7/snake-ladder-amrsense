@@ -9,8 +9,9 @@ export function Screen({ title, subtitle, step, onBack, children, footer, right 
   const [cur, total] = step ? step.split('/').map(Number) : [0, 0];
   return (
     <div className="screen">
-      <header className="top">
-        <div className="top-bar">
+      {/* Back button and steps stay fixed at the top while the page scrolls. */}
+      {(onBack || step || right) && (
+        <div className="top-bar sticky-bar">
           {onBack ? (
             <button className="back-btn" onClick={onBack} aria-label={t('back')}>
               <span className="back-arrow">‹</span> {t('back')}
@@ -26,6 +27,8 @@ export function Screen({ title, subtitle, step, onBack, children, footer, right 
           )}
           {right}
         </div>
+      )}
+      <header className="top">
         <h1 className="title-pop" key={title}>{title}</h1>
         {subtitle && <p className="subtitle">{subtitle}</p>}
       </header>

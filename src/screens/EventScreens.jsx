@@ -5,6 +5,7 @@ import { correctIndex } from '../engine/GameEngine.js';
 import { lessonText } from '../data/board.js';
 import { COMBO_POINTS } from '../data/levels.js';
 import { POWER_ICON } from '../data/pets.js';
+import { WinParty, FlowerRain } from './BuddyScreens.jsx';
 import { speak, stopSpeaking } from '../services/speech.js';
 import { t, getLang } from '../i18n/index.js';
 
@@ -179,6 +180,8 @@ export function FinishModal({ pend, player, canContinue, onContinue, readAloud }
   const medal = ['🥇', '🥈', '🥉'][pend.rank - 1] || '🏁';
   const readText = `${t('finish_title', { name: player.name })} ${t('finish_text', { rank: pend.rank, bonus: pend.bonus })}`;
   useAutoRead(readText, readAloud);
+  // Player 1 won with a buddy: the buddy dances with them, flowers and sparkles fall.
+  const party = pend.rank === 1 && player.pet;
   return (
     <>
       <div className="fireworks-layer" aria-hidden="true">
@@ -186,11 +189,14 @@ export function FinishModal({ pend, player, canContinue, onContinue, readAloud }
         <Burst kind="fireworks second" count={24} />
         <Burst kind="fireworks third" count={24} />
       </div>
+      {party && <FlowerRain count={40} />}
       <Sheet tone="ladder">
-        <div className="event-art">
+        {party ? (
+          <WinParty pet={player.pet} stage={player.petStage || 0} avatar={player.avatar} color={player.color} acc={player.acc} title={t('win_party', { name: t(`pet_${player.pet}`) })} />
+        ) : <div className="event-art">
           <Avatar id={player.avatar} color={player.color} size={104} acc={player.acc} className={`winner-av ${player.dance ? `dance-${player.dance}` : ''}`} />
           <span className="event-icon good">{medal}</span>
-        </div>
+        </div>}
         <h2>{t('finish_title', { name: player.name })}</h2>
         <p>{t('finish_text', { rank: pend.rank, bonus: pend.bonus })}</p>
         {canContinue && <button className="btn primary big" onClick={onContinue}>{t('continue')}</button>}

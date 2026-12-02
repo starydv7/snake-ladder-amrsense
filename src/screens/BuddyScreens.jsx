@@ -361,6 +361,53 @@ export function TreasureScreen({ inv, onInv, prefs, setPrefs, onBack, reduceMoti
   );
 }
 
+// ---------- Win party: the buddy dances when player 1 wins ----------
+const SPARKS = Array.from({ length: 14 }, (_, i) => ({ a: (i / 14) * 360, d: 70 + (i % 3) * 18, delay: (i % 7) * 0.12 }));
+
+export function WinParty({ pet, stage = 0, avatar, color, acc, title, sound = true }) {
+  useEffect(() => {
+    const p = PET_BY_ID[pet];
+    if (!p || !sound) return undefined;
+    petSound(p.sound);
+    const a = setTimeout(() => petSound(p.sound), 1100);
+    const b = setTimeout(() => petSound(p.sound), 2400);
+    return () => { clearTimeout(a); clearTimeout(b); };
+  }, [pet, sound]);
+  if (!PET_BY_ID[pet]) return null;
+  return (
+    <div className="win-party" aria-hidden="true">
+      <div className="party-glow" />
+      <div className="party-sparks">
+        {SPARKS.map((s, i) => (
+          <i key={i} style={{ '--a': `${s.a}deg`, '--d': `${s.d}px`, animationDelay: `${s.delay}s` }}>{i % 3 === 0 ? '✨' : i % 3 === 1 ? '⭐' : '🌸'}</i>
+        ))}
+      </div>
+      <div className="party-stage">
+        {avatar && <span className="party-av"><Avatar id={avatar} color={color} size={78} acc={acc} /></span>}
+        <span className="party-pet"><PetImg id={pet} stage={stage} size={140} /></span>
+      </div>
+      {title && <div className="party-title">{title}</div>}
+    </div>
+  );
+}
+
+// Flowers, petals and sparkles falling over the whole screen.
+const RAIN = ['🌸', '🌼', '🌺', '✨', '🎉', '🌷', '⭐', '🎊'];
+export function FlowerRain({ count = 34 }) {
+  const drops = useMemo(() => Array.from({ length: count }, (_, i) => ({
+    left: `${(i * 37) % 100}%`,
+    e: RAIN[i % RAIN.length],
+    dur: `${3.2 + ((i * 13) % 20) / 10}s`,
+    delay: `${((i * 7) % 25) / 10}s`,
+    size: `${1.1 + ((i * 11) % 9) / 10}rem`
+  })), [count]);
+  return (
+    <div className="flower-rain" aria-hidden="true">
+      {drops.map((d, i) => <i key={i} style={{ left: d.left, animationDuration: d.dur, animationDelay: d.delay, fontSize: d.size }}>{d.e}</i>)}
+    </div>
+  );
+}
+
 // ---------- Results: what this game earned ----------
 export function RewardsCard({ summary, onOpenBox }) {
   if (!summary || summary.already) return null;

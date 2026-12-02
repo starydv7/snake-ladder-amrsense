@@ -220,3 +220,54 @@ html[data-motion="reduce"] .sheet .winner-av, html[data-motion="reduce"] .dance-
   .home .home-hero { padding-top: 52px; }
 }
 .feed-rules { text-align: center; line-height: 1.35; }
+
+/* ---------- Fixed top bar (Back + steps) while the page scrolls ---------- */
+.sticky-bar {
+  position: sticky; top: 0; z-index: 15; padding: 10px 16px 8px;
+  background: linear-gradient(180deg, rgba(253, 248, 239, .98) 70%, rgba(253, 248, 239, .88));
+  -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px);
+  box-shadow: 0 6px 14px -10px rgba(122, 90, 30, .35);
+}
+.top { padding-top: 0; }
+.top h1 { margin-top: 6px; }
+.screen > .top:first-child h1 { margin-top: 18px; }
+
+/* ---------- Win party: buddy dances, sparkles burst, flowers fall ---------- */
+.win-party { position: relative; display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 8px 0 2px; }
+.win-party .party-glow { position: absolute; left: 50%; top: 40%; width: 260px; height: 260px; margin: -130px 0 0 -130px; border-radius: 50%; background: radial-gradient(circle, rgba(255, 224, 130, .9), rgba(255, 213, 79, 0) 65%); }
+.win-party .party-stage { position: relative; display: flex; align-items: flex-end; justify-content: center; gap: 4px; min-height: 150px; }
+.win-party .party-sparks { position: absolute; left: 50%; top: 45%; width: 0; height: 0; z-index: 2; }
+.win-party .party-sparks i { position: absolute; left: -10px; top: -10px; font-style: normal; font-size: 1.3rem; opacity: 0; }
+.win-party .party-title { position: relative; z-index: 2; font-weight: 900; font-size: 1.15rem; color: #9a5d00; text-align: center; }
+
+/* Inside the finish card (.sheet turns animations off), so these selectors are stronger on purpose. */
+.sheet .win-party .party-pet, .party-card .win-party .party-pet { display: inline-block; transform-origin: 50% 95%; animation: crazydance .9s cubic-bezier(.3, .8, .3, 1.2) infinite !important; }
+.sheet .win-party .party-av, .party-card .win-party .party-av { display: inline-block; transform-origin: 50% 95%; animation: avdance .9s ease-in-out infinite !important; animation-delay: .45s !important; }
+.sheet .win-party .party-glow, .party-card .win-party .party-glow { animation: glowbeat .9s ease-in-out infinite !important; }
+.sheet .win-party .party-sparks i, .party-card .win-party .party-sparks i { animation: sparkout 1.6s ease-out infinite !important; }
+.sheet .win-party .party-title, .party-card .win-party .party-title { animation: titlebeat .9s ease-in-out infinite !important; }
+@keyframes crazydance {
+  0% { transform: translateY(0) scale(1, 1) rotate(0); }
+  15% { transform: translateY(-26px) scale(.92, 1.1) rotate(-12deg); }
+  30% { transform: translateY(0) scale(1.12, .88) rotate(0); }
+  45% { transform: translateY(-18px) scale(.95, 1.06) rotate(12deg); }
+  60% { transform: translateY(0) scale(1.1, .9) rotate(0); }
+  75% { transform: translateY(-8px) rotate(-6deg) scale(1.04); }
+  100% { transform: translateY(0) scale(1, 1) rotate(0); }
+}
+@keyframes avdance { 0%, 100% { transform: translateY(0) rotate(0); } 25% { transform: translateY(-14px) rotate(8deg); } 50% { transform: translateY(0) scale(1.06, .94); } 75% { transform: translateY(-10px) rotate(-8deg); } }
+@keyframes glowbeat { 50% { transform: scale(1.15); opacity: .7; } }
+@keyframes sparkout { 0% { transform: rotate(var(--a)) translateX(0) scale(.3); opacity: 0; } 20% { opacity: 1; } 100% { transform: rotate(var(--a)) translateX(var(--d)) scale(1.1); opacity: 0; } }
+@keyframes titlebeat { 50% { transform: scale(1.06); } }
+.party-card { background: linear-gradient(180deg, #fffdf3, #fff1c9); border-color: var(--gold-2); overflow: hidden; }
+
+.flower-rain { position: fixed; inset: 0; z-index: 35; pointer-events: none; overflow: hidden; }
+.flower-rain i { position: absolute; top: -40px; font-style: normal; animation: flowerfall linear infinite; }
+@keyframes flowerfall {
+  0% { transform: translate(0, 0) rotate(0); opacity: 0; }
+  10% { opacity: 1; }
+  50% { transform: translate(24px, 55vh) rotate(180deg); }
+  100% { transform: translate(-18px, 110vh) rotate(360deg); opacity: .9; }
+}
+html[data-motion="reduce"] .flower-rain { display: none; }
+html[data-motion="reduce"] .sheet .win-party *, html[data-motion="reduce"] .party-card .win-party * { animation: none !important; }

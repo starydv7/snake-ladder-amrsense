@@ -327,5 +327,7 @@ export default {
   rw_fed: '😋 {name} ate food from this game!',
   rw_bonus: 'bonus +{n} growth',
   resume_discard_q: 'Delete the saved game? This cannot be undone.',
-  feed_rules: 'Food: today\'s question, a right answer in a game, a win (+2 growth) or 100+ points (+3 growth)'
+  feed_rules: 'Food: today\'s question, a right answer in a game, a win (+2 growth) or 100+ points (+3 growth)',
+  win_party: '🎉 You won! {name} is dancing with you!',
+  win_party_res: '🏆 {name} is the champion! {pet} is still dancing!'
 };
