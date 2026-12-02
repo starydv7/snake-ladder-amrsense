@@ -1,0 +1,16 @@
+
+> amrsense-snake-ladder@1.0.0 build:java
+> vite build --mode rn && node scripts/make-java-bundle.mjs
+
+[36mvite v5.4.21 [32mbuilding for rn...[36m[39m
+transforming...
+[32m✓[39m 106 modules transformed.
+rendering chunks...
+[plugin vite:singlefile] 
+
+[plugin vite:singlefile] Inlining: index-adx2G6A1.js
+[plugin vite:singlefile] Inlining: style-N-hQMy7B.css
+computing gzip size...
+[2mdist-rn/[22m[32mindex.html  [39m[1m[2m1,355.01 kB[22m[1m[22m[2m │ gzip: 771.85 kB[22m
+[32m✓ built in 6.51s[39m
+Wrote java-integration\amrgame\src\main\assets\amrgame\index.html (1.45 MB)

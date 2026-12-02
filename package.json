@@ -8,7 +8,8 @@
     "build": "vite build",
     "preview": "vite preview --host",
     "simulate": "node scripts/simulate.mjs",
-    "build:rn": "vite build --mode rn && node scripts/make-rn-bundle.mjs"
+    "build:rn": "vite build --mode rn && node scripts/make-rn-bundle.mjs",
+    "build:java": "vite build --mode rn && node scripts/make-java-bundle.mjs"
   },
   "dependencies": {
     "@capacitor-community/text-to-speech": "^6.1.0",

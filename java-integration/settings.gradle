@@ -1,0 +1,19 @@
+// Demo project: the `amrgame` library plus a small `sample` app with a Games section.
+// Only `amrgame` goes into the real AMRsense app.
+pluginManagement {
+    repositories {
+        google()
+        mavenCentral()
+        gradlePluginPortal()
+    }
+}
+dependencyResolutionManagement {
+    repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
+    repositories {
+        google()
+        mavenCentral()
+    }
+}
+rootProject.name = 'amrsense-java-integration'
+include ':amrgame'
+include ':sample'

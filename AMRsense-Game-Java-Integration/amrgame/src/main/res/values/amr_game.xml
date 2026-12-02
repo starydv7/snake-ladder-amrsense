@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="amr_game_cream">#FDF8EF</color>
+    <color name="amr_game_green">#12855F</color>
+
+    <style name="AmrGameTheme" parent="Theme.AppCompat.Light.NoActionBar">
+        <item name="android:windowBackground">@color/amr_game_cream</item>
+        <item name="android:statusBarColor">@color/amr_game_cream</item>
+        <item name="android:navigationBarColor">@color/amr_game_cream</item>
+        <item name="colorAccent">@color/amr_game_green</item>
+    </style>
+
+    <string name="amr_game_title">AMR Snake &amp; Ladder</string>
+    <string name="amr_game_subtitle">Play, learn and stop AMR</string>
+    <string name="amr_game_share">Share</string>
+</resources>
