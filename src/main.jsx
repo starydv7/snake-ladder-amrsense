@@ -9,6 +9,7 @@ import '@fontsource/noto-sans-kannada/kannada-400.css';
 import '@fontsource/noto-sans-kannada/kannada-700.css';
 import '@fontsource/noto-sans-kannada/kannada-900.css';
 import './styles.css';
+import './styles-buddy.css';
 
 createRoot(document.getElementById('root')).render(
   <React.StrictMode>

@@ -4,6 +4,8 @@ import { cellCenter, snakeCenterline, taperedOutline, polyline, START_STRIP } fr
 import { COLORS } from '../theme.js';
 import { avatarUri, SHAPES } from '../art/avatars.js';
 import { BOARD_PALETTES } from '../data/rewards.js';
+import { accUri } from '../art/accessories.js';
+import { TRAIL_EMOJI } from '../data/collectibles.js';
 
 const SLOT = [[-2.5, -2.4], [2.5, -2.4], [-2.5, 2.4], [2.5, 2.4]];
 
@@ -88,6 +90,7 @@ function Token({ player, pos, hopKey, isCur, slot, shared, idx, ch, shape, slidi
         {player.shield && <circle r="4.6" fill="none" stroke="#4dd0e1" strokeWidth=".6" strokeDasharray="1.2 .8" className="shield-ring" />}
         <circle r="3.2" fill={hex} stroke="#fff" strokeWidth=".7" />
         <image href={avatarUri(player.avatar)} x="-2.9" y="-2.9" width="5.8" height="5.8" clipPath="url(#tokClip)" />
+        {player.acc && accUri(player.acc) && <image href={accUri(player.acc)} x="-2.9" y="-2.9" width="5.8" height="5.8" />}
         <circle r="3.2" fill="url(#shine)" />
         {shape && (
           <g transform="translate(2.4 2.4)">
@@ -189,9 +192,11 @@ function BoardSvg({
           {Object.entries(board.ladders).map(([f, l]) => <Ladder key={`l${f}`} from={+f} to={l.to} ch={ch} active={activeJump === +f} />)}
           {Object.entries(board.snakes).map(([f, s]) => <Snake key={`s${f}`} from={+f} to={s.to} ch={ch} color={s.color} active={activeJump === +f} />)}
           {boss != null && <Boss pos={boss} ch={ch} active={activeJump === boss} />}
-          {trail.map((d) => (
-            <circle key={d.k} className="trail-dot" cx={d.x} cy={d.y} r="1.6" fill={d.c} />
-          ))}
+          {trail.map((d) => {
+            if (d.kind === 'bubbles') return <circle key={d.k} className="trail-dot" cx={d.x} cy={d.y} r="1.9" fill="none" stroke="#4fc3f7" strokeWidth=".45" />;
+            if (d.kind && TRAIL_EMOJI[d.kind]) return <text key={d.k} className="trail-dot" x={d.x} y={d.y + 1} fontSize="3" textAnchor="middle">{TRAIL_EMOJI[d.kind]}</text>;
+            return <circle key={d.k} className="trail-dot" cx={d.x} cy={d.y} r="1.6" fill={d.c} />;
+          })}
           {players.map((p, idx) => {
             const pos = shown[p.id] ?? p.position;
             const grp = typeof pos === 'number' ? byCell[pos] : null;

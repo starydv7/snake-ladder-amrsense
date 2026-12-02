@@ -10,8 +10,11 @@ import { LanguageScreen, AppSettings, CardsScreen, DailySheet, LevelMap, todayKe
 import { createGame, buildResults, DEFAULT_SETTINGS } from './engine/GameEngine.js';
 import {
   loadGame, saveGame, clearGame, addResult, loadSeen, loadProgress, saveProgress,
-  loadPrefs, savePrefs, loadCards, saveCards, loadDaily, saveDaily, loadCamp, saveCamp
+  loadPrefs, savePrefs, loadCards, saveCards, loadDaily, saveDaily, loadCamp, saveCamp, loadInventory, saveInventory
 } from './services/GameStorage.js';
+import { sanitizeInventory, emptyInventory, rewardGame, rewardDaily, consumeBoost, ownerExtras } from './engine/economy.js';
+import { BuddyScreen, TreasureScreen, HomeTiles, RewardsCard } from './screens/BuddyScreens.jsx';
+import { petStage } from './data/pets.js';
 import { setSoundEnabled, setMusicEnabled } from './services/sound.js';
 import { setHapticsEnabled } from './services/haptics.js';
 import { stopSpeaking } from './services/speech.js';
@@ -73,6 +76,7 @@ function migrate(g) {
   g.players.forEach((p) => { p.combo = p.combo || 0; p.combos = p.combos || 0; p.bossHits = p.bossHits || 0; });
   g.extraTurn = g.extraTurn || null;
   g.boss = g.boss || null;
+  g.players.forEach((p) => { p.powers = Array.isArray(p.powers) ? p.powers : []; p.armed = p.armed || {}; p.powersUsed = p.powersUsed || 0; });
   return g;
 }
 
@@ -98,11 +102,26 @@ export default function App() {
   const [camp, setCamp] = useState({ games: 0, teams: {} });
   const [notice, setNotice] = useState(null);
   const [langReturn, setLangReturn] = useState('home');
+  const [treasureReturn, setTreasureReturn] = useState('home');
+  const [inv, setInv] = useState(emptyInventory);
+  const invRef = useRef(inv);
+  const [gameRewards, setGameRewards] = useState(null);
+
+  // One place that changes the inventory: memory, ref (for callbacks) and storage together.
+  const commitInv = useCallback((next) => {
+    if (!next || next === invRef.current) return;
+    invRef.current = next;
+    setInv(next);
+    saveInventory(next);
+  }, []);
 
   setLang(prefs.language || 'en');
 
   useEffect(() => {
-    Promise.all([loadGame(), loadProgress(), loadPrefs(), loadCards(), loadDaily(), loadCamp()]).then(([g, prog, p, c, d, cp]) => {
+    Promise.all([loadGame(), loadProgress(), loadPrefs(), loadCards(), loadDaily(), loadCamp(), loadInventory().catch(() => null)]).then(([g, prog, p, c, d, cp, iv]) => {
+      const cleanInv = sanitizeInventory(iv);
+      invRef.current = cleanInv;
+      setInv(cleanInv);
       if (g && g.status === 'in_progress') setSaved(migrate(g));
       setProgress(prog);
       const merged = { ...DEFAULT_PREFS, ...(p || {}) };
@@ -164,15 +183,24 @@ export default function App() {
 
   const afterMode = () => setScreen(mode === 'single' ? 'setup' : 'count');
 
-  const launch = useCallback(async (gameMode, gameSettings, list) => {
+  const launch = useCallback(async (gameMode, gameSettings, input) => {
+    // Player 1 (the phone owner) brings their accessory, trail, dance, buddy powers and an armed boost.
+    // Classroom / camp games are team games, so nobody brings extras there.
+    const list = input.map((p) => ({ ...p }));
+    if (gameMode !== 'camp' && list[0] && !list[0].isBot) {
+      Object.assign(list[0], ownerExtras(invRef.current));
+      const b = consumeBoost(invRef.current);
+      if (b.used) { list[0].boostShield = true; commitInv(b.inv); }
+    }
     const seen = await loadSeen();
     const g = createGame({ mode: gameMode, settings: applyLevel(gameSettings), players: list, seen });
     await saveGame(g);
     setSaved(null);
     setNewRewards([]);
+    setGameRewards(null);
     setGame(g);
     setScreen('board');
-  }, []);
+  }, [commitInv]);
 
   const startGame = () => launch(mode, settings, buildPlayers(players, count, bot, mode));
 
@@ -202,6 +230,17 @@ export default function App() {
     const stars = starsFor(r);
     const passed = stars >= PASS_STARS;
     setLastStars(stars);
+    // Coins, boxes and buddy growth for player 1 (rewarded once per game id).
+    try {
+      const before = invRef.current;
+      const rw = rewardGame(before, { gameId: g.id, mode: g.mode, level, stars, passed, me: r.find((x) => x.id === 'p1') || null, today: todayKey() });
+      const pet = before.activePet;
+      setGameRewards({ ...rw.summary, pet, petStage: pet && before.pets[pet] ? petStage(before.pets[pet].xp) : 0 });
+      commitInv(rw.inv);
+    } catch (err) {
+      console.warn('rewards failed', err);
+      setGameRewards(null);
+    }
     setProgress((p) => {
       const rewards = [];
       if (passed) for (let l = p.completed + 1; l <= level; l++) rewards.push(...(REWARDS[l] || []));
@@ -228,7 +267,7 @@ export default function App() {
     }
     await addResult({ gameId: g.id, mode: g.mode, date: Date.now(), settings: g.settings, ranking: r });
     setScreen('results');
-  }, []);
+  }, [commitInv]);
 
   const exitToHome = () => {
     loadGame().then((g) => setSaved(g && g.status === 'in_progress' ? migrate(g) : null));
@@ -241,6 +280,7 @@ export default function App() {
   // Replay or next level keeps the same players the user created.
   const playLevel = (level) => {
     const same = game.players.map((p) => ({ name: p.name, avatar: p.avatar, color: p.color, isBot: p.isBot }));
+    setGameRewards(null);
     launch(game.mode, { ...game.settings, level }, same);
   };
   const replay = () => playLevel(game.settings.level || 1);
@@ -273,7 +313,7 @@ export default function App() {
     if (dailyOpen) { setDailyOpen(false); return; }
     const prev = {
       levels: 'home', mode: 'levels', count: 'mode', setup: mode === 'single' ? 'mode' : 'count', settings: 'setup',
-      appsettings: 'home', cards: 'home', results: 'home', language: prefs.language ? langReturn : null
+      appsettings: 'home', cards: 'home', results: 'home', buddy: 'home', treasure: treasureReturn, language: prefs.language ? langReturn : null
     }[screen];
     if (screen === 'board') { exitToHome(); return; } // the game is already saved
     if (prev) { setScreen(prev); return; }
@@ -310,12 +350,24 @@ export default function App() {
             onCards={() => setScreen('cards')}
             onSettings={() => setScreen('appsettings')}
             onExitApp={embedded ? exitToApp : null}
+            tiles={<HomeTiles inv={inv} today={todayKey()} onBuddy={() => setScreen('buddy')} onTreasure={() => { setTreasureReturn('home'); setScreen('treasure'); }} />}
           />
           {dailyOpen && (
             <DailySheet
               daily={daily}
               readAloud={prefs.readAloud}
-              onAnswered={(d) => { setDaily(d); saveDaily(d); }}
+              onAnswered={(d) => {
+                setDaily(d);
+                saveDaily(d);
+                const rw = rewardDaily(invRef.current, { date: d.last, correct: d.correct, streak: d.streak });
+                commitInv(rw.inv);
+                if (!rw.summary.already) {
+                  const pet = rw.inv.activePet;
+                  let msg = pet && rw.summary.fed ? t('daily_reward', { n: rw.summary.coins, name: t(`pet_${pet}`) }) : t('daily_reward_nopet', { n: rw.summary.coins });
+                  if (rw.summary.streakBox) msg += ` · ${t('daily_box')}`;
+                  showNotice(msg);
+                }
+              }}
               onClose={() => setDailyOpen(false)}
             />
           )}
@@ -328,6 +380,7 @@ export default function App() {
           prefs={prefs}
           setPrefs={setPrefs}
           completed={progress.completed}
+          ownedDice={inv.owned.dice}
           onLanguage={() => { setLangReturn('appsettings'); setScreen('language'); }}
           onBack={() => setScreen('home')}
         />
@@ -335,6 +388,16 @@ export default function App() {
       break;
     case 'cards':
       view = <CardsScreen collected={cards} onBack={() => setScreen('home')} />;
+      break;
+    case 'buddy':
+      view = (
+        <>
+          <BuddyScreen inv={inv} today={todayKey()} onInv={commitInv} onBack={() => setScreen('home')} dailyDone={daily.last === todayKey()} onDaily={() => { setScreen('home'); setDailyOpen(true); }} reduceMotion={prefs.reduceMotion} />
+        </>
+      );
+      break;
+    case 'treasure':
+      view = <TreasureScreen inv={inv} onInv={commitInv} prefs={prefs} setPrefs={setPrefs} reduceMotion={prefs.reduceMotion} onBack={() => setScreen(treasureReturn)} />;
       break;
     case 'levels':
       view = <LevelMap progress={progress} onPick={pickLevel} onBack={() => setScreen('home')} />;
@@ -392,6 +455,7 @@ export default function App() {
           onNextLevel={nextLevel}
           onHome={() => { setSaved(null); setScreen('home'); }}
           onNotice={showNotice}
+          extra={<RewardsCard summary={gameRewards} onOpenBox={() => { setTreasureReturn('results'); setScreen('treasure'); }} />}
         />
       );
       break;

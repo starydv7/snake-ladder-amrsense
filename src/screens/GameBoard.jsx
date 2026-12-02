@@ -2,11 +2,13 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } fr
 import BoardSvg from '../components/BoardSvg.jsx';
 import { Dice, Sheet, Avatar, Mascot } from '../components/Layout.jsx';
 import { QuizScreen, SnakeAlert, LadderReward, FinishModal, ShieldSaved, BossBite, BossBlocked, LevelIntro } from './EventScreens.jsx';
-import { roll, ackEvent, answerQuiz, botChoice, quizCellsFor, skipTurn, chooseReward, botReward } from '../engine/GameEngine.js';
+import { roll, ackEvent, answerQuiz, botChoice, quizCellsFor, skipTurn, chooseReward, botReward, canUsePower, usePower } from '../engine/GameEngine.js';
+import { PET_BY_ID, ROLL_POWERS, QUIZ_POWERS, POWER_ICON } from '../data/pets.js';
+import { PetImg } from './BuddyScreens.jsx';
 import { snakeSlidePoints, ladderClimbPoints, fitCellHeight, cellCenter } from '../engine/BoardEngine.js';
 import { QUESTION_LIMITS } from '../services/QuestionService.js';
 import { saveGame, saveSeen } from '../services/GameStorage.js';
-import { sfx, startMusic, stopMusic } from '../services/sound.js';
+import { sfx, startMusic, stopMusic, petSound } from '../services/sound.js';
 import { haptic } from '../services/haptics.js';
 import { levelInfo } from '../data/levels.js';
 import { COLORS } from '../theme.js';
@@ -20,7 +22,7 @@ function PlayerChip({ p, pos, isCur, timer, side, shapes }) {
   return (
     <div className={`pchip ${side} ${isCur ? 'cur' : ''} ${p.status === 'finished' ? 'done' : ''}`} style={{ '--c': COLORS[p.color].hex }}>
       <span className="pchip-av">
-        <Avatar id={p.avatar} color={p.color} size={38} shape={shapes} />
+        <Avatar id={p.avatar} color={p.color} size={38} shape={shapes} acc={p.acc} />
         {timer && (
           <svg className={`ring ${timer.warn ? 'warn' : ''}`} viewBox="0 0 40 40" aria-hidden="true">
             <circle className="bg" cx="20" cy="20" r="18" pathLength="100" />
@@ -79,6 +81,7 @@ export default function GameBoard({ initial, onGameOver, onExit, prefs, setPrefs
   const [tutorial, setTutorial] = useState(!prefs.tutorialDone);
   const [intro, setIntro] = useState(!(prefs.levelIntros || []).includes(initial.settings.level || 1));
   const [shownBoss, setShownBoss] = useState(initial.boss ? initial.boss.pos : null);
+  const [powerOpen, setPowerOpen] = useState(false);
   const motion = !prefs.reduceMotion;
 
   // Board sizing: fill the free space between the top bar and the bottom dock.
@@ -107,7 +110,7 @@ export default function GameBoard({ initial, onGameOver, onExit, prefs, setPrefs
   const motionRef = useRef(motion);
   motionRef.current = motion;
 
-  useEffect(() => { pausedRef.current = paused || tutorial || intro; }, [paused, tutorial, intro]);
+  useEffect(() => { pausedRef.current = paused || tutorial || intro || powerOpen; }, [paused, tutorial, intro, powerOpen]);
   useEffect(() => {
     aliveRef.current = true;
     return () => { aliveRef.current = false; clearTimeout(toastTimer.current); stopMusic(); };
@@ -150,11 +153,11 @@ export default function GameBoard({ initial, onGameOver, onExit, prefs, setPrefs
     while (pausedRef.current && aliveRef.current) await new Promise((r) => setTimeout(r, 150));
   }, []);
 
-  const focus = useCallback((pos, color) => {
+  const focus = useCallback((pos, color, kind) => {
     const p = typeof pos === 'number' ? cellCenter(pos, chRef.current) : pos;
     // The board stays still and fully visible; only a short trail follows the running token.
     if (!motionRef.current) return;
-    if (color) setTrail((tr) => [...tr.slice(-5), { x: p.x, y: p.y, c: color, k: `${Date.now()}${Math.random()}` }]);
+    if (color) setTrail((tr) => [...tr.slice(-5), { x: p.x, y: p.y, c: color, kind, k: `${Date.now()}${Math.random()}` }]);
   }, []);
 
   const doRoll = useCallback(async () => {
@@ -178,6 +181,8 @@ export default function GameBoard({ initial, onGameOver, onExit, prefs, setPrefs
     sfx.land();
     haptic.land();
     setPop({ n: m.dice, key: m.id });
+    if (m.luckyDice) showToast(t('pw_lucky_toast', { a: m.luckyDice[0], b: m.luckyDice[1], n: m.dice }), 'info', 2000);
+    else if (m.bonus) showToast(t('pw_plus_toast', { n: m.dice + m.bonus }), 'info', 1800);
     setMoving(true);
     await wait(850);
     if (!aliveRef.current) return;
@@ -187,7 +192,7 @@ export default function GameBoard({ initial, onGameOver, onExit, prefs, setPrefs
     for (const c of m.path) {
       if (!aliveRef.current) return;
       setShown((s) => ({ ...s, [m.playerId]: c }));
-      focus(c, color);
+      focus(c, color, mover.trail);
       sfx.step();
       haptic.step();
       await wait(270);
@@ -210,8 +215,9 @@ export default function GameBoard({ initial, onGameOver, onExit, prefs, setPrefs
       if (m.jump === 'ladder') { sfx.ladder(); haptic.ladder(); } else { sfx.snake(); haptic.snake(); }
       setSliding(m.jump === 'ladder' ? 'climbing' : 'swallowed');
       await wait(550);
+      const full = m.jump === 'snake' ? snakeSlidePoints(m.landing, m.snakeTo ?? m.to, chRef.current) : null;
       const pts = m.jump === 'snake'
-        ? snakeSlidePoints(m.landing, m.to, chRef.current)
+        ? (m.half ? full.slice(0, Math.ceil(full.length / 2)) : full)
         : ladderClimbPoints(m.landing, m.to, m.jump === 'boss' ? 12 : 10, chRef.current);
       for (const pt of pts) {
         if (!aliveRef.current) return;
@@ -260,6 +266,20 @@ export default function GameBoard({ initial, onGameOver, onExit, prefs, setPrefs
     haptic.correct();
   }, [commit]);
 
+  // Buddy power (player 1 only). Effects are saved immediately like every other move.
+  const power = useCallback((pw) => {
+    const before = gRef.current;
+    const n = usePower(before, pw);
+    if (n === before) return;
+    commit(n);
+    const me = n.players[n.turn];
+    if (me.pet && PET_BY_ID[me.pet]) petSound(PET_BY_ID[me.pet].sound);
+    haptic.correct();
+    setPowerOpen(false);
+    if (pw === 'roar') showToast(n.boss ? t('pw_roar_toast', { n: n.boss.pos }) : t('pw_roar_shield'), 'info', 2200);
+    else if (ROLL_POWERS.includes(pw)) showToast(t('pw_ready', { icon: POWER_ICON[pw], power: t(`pw_${pw}`) }), 'info', 1800);
+  }, [commit, showToast]);
+
   // Computer player automation.
   useEffect(() => {
     if (paused || tutorial || intro || moving || rolling || g.status !== 'in_progress') return undefined;
@@ -300,7 +320,7 @@ export default function GameBoard({ initial, onGameOver, onExit, prefs, setPrefs
   const turnPlayer = busy && g.lastMove ? g.players.find((p) => p.id === g.lastMove.playerId) : g.players[g.turn];
   const cur = g.players[g.turn];
   const humanTurn = !cur.isBot;
-  const canRoll = !busy && !paused && !tutorial && !intro && g.phase === 'AWAIT_ROLL' && humanTurn && g.status === 'in_progress';
+  const canRoll = !busy && !paused && !tutorial && !intro && !powerOpen && g.phase === 'AWAIT_ROLL' && humanTurn && g.status === 'in_progress';
   const showEvent = g.phase === 'AWAIT_ACK' && eventVisible && !busy && g.pending;
   const limit = QUESTION_LIMITS[g.settings.questionFrequency];
 
@@ -402,17 +422,28 @@ export default function GameBoard({ initial, onGameOver, onExit, prefs, setPrefs
   };
 
   const toggle = (k) => setPrefs({ ...prefs, [k]: !prefs[k] });
+  const owner = g.players.find((p) => p.pet && !p.isBot);
+  const ownerTurn = owner && cur.id === owner.id;
+  const rollPowers = owner ? owner.powers.filter((pw) => ROLL_POWERS.includes(pw)) : [];
+  const anyRollPower = ownerTurn && !busy && rollPowers.some((pw) => canUsePower(g, pw));
+  const quizPowers = ownerTurn && showEvent && g.pending.kind === 'quiz' ? owner.powers.filter((pw) => QUIZ_POWERS.includes(pw) && canUsePower(g, pw)) : [];
   const evProps = { player: cur, canContinue: humanTurn, onContinue: ack, readAloud: prefs.readAloud && humanTurn, isNewCard };
 
   return (
     <div className="screen board-screen">
-      <header className="game-bar">
+      <header className={`game-bar ${owner ? 'has-pet' : ''}`}>
         <button className="round-btn" onClick={() => setPaused(true)} aria-label="Pause">⏸</button>
         <div className="level-pill" style={{ '--a': L.frame[0], '--b': L.frame[1] }}>
           <span>{L.icon}</span>
           <strong>{t('level_n', { n: L.n })}</strong>
           <small>{t(`lv${L.n}_name`)} · ❓ {g.asked}/{limit}</small>
         </div>
+        {owner && (
+          <button className={`round-btn pet-btn ${anyRollPower ? 'ready' : ''}`} onClick={() => setPowerOpen(true)} aria-label={t('pw_sheet_title', { name: t(`pet_${owner.pet}`) })}>
+            <PetImg id={owner.pet} stage={owner.petStage || 0} size={34} />
+            {owner.powers.length > 0 && <i className="pet-btn-n">{owner.powers.length}</i>}
+          </button>
+        )}
         <button className="round-btn" onClick={() => toggle('sound')} aria-label="Sound">{prefs.sound ? '🔊' : '🔇'}</button>
       </header>
 
@@ -481,7 +512,7 @@ export default function GameBoard({ initial, onGameOver, onExit, prefs, setPrefs
       </section>
 
       {showEvent && g.pending.kind === 'quiz' && (
-        <QuizScreen game={g} player={cur} canAnswer={humanTurn} onAnswer={answer} onChoose={choose} onContinue={ack} readAloud={prefs.readAloud && humanTurn} />
+        <QuizScreen game={g} player={cur} canAnswer={humanTurn} onAnswer={answer} onChoose={choose} onContinue={ack} readAloud={prefs.readAloud && humanTurn} powers={quizPowers} onPower={power} />
       )}
       {showEvent && g.pending.kind === 'snake' && <SnakeAlert pend={g.pending} {...evProps} />}
       {showEvent && g.pending.kind === 'ladder' && <LadderReward pend={g.pending} {...evProps} />}
@@ -496,6 +527,31 @@ export default function GameBoard({ initial, onGameOver, onExit, prefs, setPrefs
 
       {tutorial && !paused && (
         <Tutorial onDone={() => { setTutorial(false); setPrefs({ ...prefs, tutorialDone: true }); }} />
+      )}
+
+      {powerOpen && owner && (
+        <Sheet>
+          <div className="hatch-art"><PetImg id={owner.pet} stage={owner.petStage || 0} size={110} /></div>
+          <h2>{t('pw_sheet_title', { name: t(`pet_${owner.pet}`) })}</h2>
+          <div className="power-list">
+            {PET_BY_ID[owner.pet].powers.map((pw, i) => {
+              const left = owner.powers.includes(pw);
+              const quiz = QUIZ_POWERS.includes(pw);
+              const ok = ownerTurn && !busy && canUsePower(g, pw);
+              return (
+                <div key={`${pw}${i}`} className="power-row">
+                  <span className="power-icon">{POWER_ICON[pw]}</span>
+                  <span><strong>{t(`pw_${pw}`)}</strong><small>{t(`pw_${pw}_x`)}</small></span>
+                  {!left ? <em className="power-state">{t('pw_used')}</em>
+                    : quiz ? <em className="power-state">{t('pw_quiz_only')}</em>
+                    : owner.armed?.[pw] ? <em className="power-state">✔</em>
+                    : <button className="btn primary small-btn" disabled={!ok} onClick={() => power(pw)}>{ok ? t('pw_use') : t('pw_not_now')}</button>}
+                </div>
+              );
+            })}
+          </div>
+          <button className="btn ghost-btn big" onClick={() => setPowerOpen(false)}>{t('close')}</button>
+        </Sheet>
       )}
 
       {paused && (

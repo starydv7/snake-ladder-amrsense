@@ -49,7 +49,7 @@ function Toggle({ title, sub, on, onChange }) {
   );
 }
 
-export function AppSettings({ prefs, setPrefs, completed, onLanguage, onBack }) {
+export function AppSettings({ prefs, setPrefs, completed, ownedDice = [], onLanguage, onBack }) {
   const set = (k) => (v) => setPrefs({ ...prefs, [k]: v });
   const [voiceOk, setVoiceOk] = useState(true);
   const lang = getLang();
@@ -95,8 +95,8 @@ export function AppSettings({ prefs, setPrefs, completed, onLanguage, onBack }) 
       <section className="card setting">
         <div className="label">{t('as_style')} · {t('as_dice')}</div>
         <div className="style-row">
-          {DICE_SKINS.map((id) => {
-            const ok = isUnlocked('dice', id, completed);
+          {[...DICE_SKINS, ...ownedDice].map((id) => {
+            const ok = ownedDice.includes(id) || isUnlocked('dice', id, completed);
             return (
               <button key={id} disabled={!ok} className={`style-btn ${prefs.diceSkin === id ? 'on' : ''}`} onClick={() => { set('diceSkin')(id); sfx.dice(); }}>
                 <Dice value={5} size={36} skin={id} />

@@ -8,9 +8,9 @@ const ORBS = [
   { e: '💉', l: '4%', t: '40%', s: 0.9, d: '2s' }
 ];
 
-export default function GameHome({ saved, onPlay, onQuick, onResume, onDiscard, daily, dailyDone, onDaily, cardsCount, cardsTotal, onCards, onSettings, onExitApp }) {
+export default function GameHome({ saved, onPlay, onQuick, onResume, onDiscard, daily, dailyDone, onDaily, cardsCount, cardsTotal, onCards, onSettings, onExitApp, tiles }) {
   return (
-    <div className="screen home">
+    <div className={`screen home ${saved ? 'has-saved' : ''}`}>
       <div className="aurora" aria-hidden="true"><span /><span /><span /></div>
       <div className="sparkles" aria-hidden="true">
         {Array.from({ length: 18 }, (_, i) => (
@@ -47,6 +47,8 @@ export default function GameHome({ saved, onPlay, onQuick, onResume, onDiscard, 
         </div>
       </div>
 
+      {tiles}
+
       <div className="home-actions">
         <button className={`daily-card ${dailyDone ? 'done' : ''}`} onClick={onDaily} disabled={dailyDone}>
           <span className="daily-flame">{daily.streak > 0 ? '🔥' : '✨'}</span>
@@ -62,12 +64,12 @@ export default function GameHome({ saved, onPlay, onQuick, onResume, onDiscard, 
             <div className="resume-avatars">
               {saved.players.map((p) => <Avatar key={p.id} id={p.avatar} color={p.color} size={36} />)}
             </div>
-            <div>
+            <div className="resume-text">
               <strong>{t('resume_title')}</strong>
               <small>{t('resume_info', { n: saved.players.length, name: saved.players[saved.turn]?.name })}</small>
             </div>
-            <button className="btn primary" onClick={onResume}>{t('resume_btn')}</button>
-            <button className="link" onClick={onDiscard}>{t('resume_discard')}</button>
+            <button className="btn primary resume-btn" onClick={onResume}>{t('resume_btn')}</button>
+            <button className="link resume-discard" onClick={() => { if (window.confirm(t('resume_discard_q'))) onDiscard(); }}>{t('resume_discard')}</button>
           </div>
         )}
         <button className="btn primary big play-btn" onClick={onPlay}>

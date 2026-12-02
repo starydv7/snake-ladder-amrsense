@@ -1,4 +1,5 @@
 import { avatarUri, SHAPES } from '../art/avatars.js';
+import { accUri } from '../art/accessories.js';
 import { COLORS } from '../theme.js';
 import { t } from '../i18n/index.js';
 
@@ -35,14 +36,16 @@ export function Screen({ title, subtitle, step, onBack, children, footer, right 
 }
 
 // Avatar artwork, optionally on a coloured token disc with a colour-blind shape.
-export function Avatar({ id, color, size = 48, shape = false, className = '' }) {
+export function Avatar({ id, color, size = 48, shape = false, className = '', acc = null }) {
   const hex = color ? COLORS[color]?.hex : null;
+  const accSrc = acc ? accUri(acc) : null;
   return (
     <span
       className={`avatar ${hex ? 'on-disc' : ''} ${className}`}
       style={{ width: size, height: size, ...(hex ? { background: hex } : null) }}
     >
       <img src={avatarUri(id)} alt="" draggable="false" />
+      {accSrc && <img className="avatar-acc" src={accSrc} alt="" draggable="false" />}
       {shape && color && (
         <svg className="shape-badge" viewBox="-6 -6 12 12" aria-hidden="true">
           <circle r="5.6" fill="#fff" />

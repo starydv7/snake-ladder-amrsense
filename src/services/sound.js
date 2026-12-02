@@ -92,6 +92,51 @@ export const sfx = {
   })
 };
 
+// ---------- Immunity Buddy voices and Mystery Box ----------
+const PET_VOICE = {
+  meow: () => { tone(620, 0.18, 'triangle', 0.18, 0, 1.4); tone(880, 0.32, 'triangle', 0.16, 0.15, 0.6); },
+  woof: () => [0, 0.22].forEach((d) => { noise(0.1, 0.22, d, 'lowpass', 900, 300); tone(230, 0.14, 'square', 0.1, d, 0.6); }),
+  moo: () => tone(150, 0.85, 'sawtooth', 0.1, 0, 1.25),
+  baa: () => [0, 0.08, 0.16].forEach((d, i) => tone(340 - i * 10, 0.22, 'sawtooth', 0.07, d, 0.95)),
+  cluck: () => [0, 0.12, 0.24].forEach((d) => tone(520, 0.06, 'square', 0.09, d, 0.7)),
+  squawk: () => { tone(1200, 0.25, 'sawtooth', 0.08, 0, 0.6); noise(0.2, 0.06, 0, 'bandpass', 2500, 1500); },
+  boing: () => tone(200, 0.45, 'sine', 0.2, 0, 3),
+  heehaw: () => { tone(700, 0.3, 'sawtooth', 0.08, 0, 0.8); tone(300, 0.4, 'sawtooth', 0.1, 0.3, 1.2); },
+  roar: () => { noise(0.9, 0.3, 0, 'lowpass', 700, 150, 1); tone(110, 0.9, 'sawtooth', 0.14, 0, 0.7); },
+  trumpet: () => { tone(440, 0.6, 'sawtooth', 0.12, 0, 1.5); tone(660, 0.4, 'square', 0.05, 0.05, 1.3); },
+  chatter: () => [0, 1, 2, 3, 4, 5].forEach((i) => tone(i % 2 ? 1100 : 900, 0.05, 'square', 0.06, i * 0.07)),
+  bleat: () => [0, 0.08].forEach((d) => tone(520, 0.2, 'sawtooth', 0.07, d, 0.9)),
+  growl: () => { noise(0.6, 0.22, 0, 'lowpass', 400, 200); tone(90, 0.6, 'sawtooth', 0.11, 0, 0.9); },
+  neigh: () => [0, 1, 2, 3].forEach((i) => tone(950 - i * 120, 0.12, 'sawtooth', 0.07, i * 0.09, 0.9)),
+  hum: () => tone(180, 0.6, 'sine', 0.12, 0, 1.1),
+  squeak: () => [0, 0.15].forEach((d) => tone(1500, 0.12, 'sine', 0.12, d, 1.3)),
+  blub: () => [0, 1, 2].forEach((i) => tone(300, 0.12, 'sine', 0.15, i * 0.14, 2.2)),
+  ribbit: () => { tone(220, 0.12, 'square', 0.09, 0, 1.2); tone(180, 0.18, 'square', 0.09, 0.15, 1.3); },
+  quack: () => [0, 0.2].forEach((d) => tone(600, 0.15, 'sawtooth', 0.1, d, 0.6)),
+  click: () => [0, 1, 2, 3, 4].forEach((i) => tone(3000, 0.02, 'square', 0.05, i * 0.05)),
+  honk: () => tone(350, 0.3, 'sawtooth', 0.11, 0, 1.1),
+  hoot: () => { tone(380, 0.3, 'sine', 0.18, 0, 0.9); tone(340, 0.45, 'sine', 0.18, 0.4, 0.9); },
+  chirp: () => { tone(2200, 0.08, 'sine', 0.12, 0, 1.4); tone(2600, 0.08, 'sine', 0.12, 0.12, 1.3); },
+  screech: () => { tone(1800, 0.5, 'sawtooth', 0.07, 0, 0.6); noise(0.4, 0.05, 0, 'highpass', 4000, 3000); },
+  coo: () => { tone(400, 0.2, 'sine', 0.15, 0, 0.8); tone(350, 0.35, 'sine', 0.15, 0.25, 0.85); },
+  kuhu: () => { tone(700, 0.25, 'sine', 0.16, 0, 1.3); tone(900, 0.4, 'sine', 0.16, 0.3, 1.2); },
+  magic: () => [1047, 1319, 1568, 2093].forEach((f, i) => tone(f, 0.25, 'triangle', 0.1, i * 0.08)),
+  beep: () => { tone(880, 0.1, 'square', 0.07); tone(660, 0.1, 'square', 0.07, 0.12); tone(990, 0.15, 'square', 0.07, 0.24); },
+  snore: () => [0, 0.9].forEach((d) => noise(0.6, 0.06, d, 'lowpass', 300, 600))
+};
+
+export const petSound = (kind) => { if (enabled) (PET_VOICE[kind] || PET_VOICE.magic)(); };
+
+const BOX_CHIME = { common: [660, 880], rare: [660, 880, 1175], epic: [523, 784, 1047, 1319], legendary: [523, 659, 784, 1047, 1319, 1568] };
+export const boxSfx = {
+  shake: play(() => [0, 0.18, 0.36].forEach((d) => noise(0.08, 0.12, d, 'bandpass', 1200, 900, 2))),
+  open: play((rarity = 'common') => {
+    noise(0.5, 0.08, 0, 'highpass', 2000, 6000, 0.7);
+    (BOX_CHIME[rarity] || BOX_CHIME.common).forEach((f, i) => tone(f, 0.35, 'triangle', 0.11, 0.15 + i * 0.09));
+  }),
+  hatch: play(() => { noise(0.12, 0.15, 0, 'bandpass', 3000, 2000, 3); [784, 988, 1175].forEach((f, i) => tone(f, 0.25, 'sine', 0.12, 0.15 + i * 0.1)); })
+};
+
 // ---------- Soft background music ----------
 // A gentle pentatonic loop. Each level uses a different key and tempo.
 const KEYS = { 1: 261.6, 2: 293.7, 3: 329.6, 4: 349.2 };
