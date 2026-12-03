@@ -38,16 +38,17 @@ export function HomeTiles({ inv, today, onBuddy, onTreasure }) {
   const pet = inv.activePet;
   const sleeping = isAsleep(inv, today);
   const stage = pet ? petStage(inv.pets[pet].xp) : 0;
+  const picked = !!pet || inv.eggs.length > 0;
   return (
-    <div className="home-tiles">
-      <button className="home-tile buddy-tile" onClick={onBuddy}>
+    <div className={`home-tiles ${picked ? 'single' : ''}`}>
+      {!picked && <button className={`home-tile buddy-tile ${!pet && !inv.eggs.length ? 'pick-me' : ''}`} onClick={onBuddy}>
         {pet ? <PetImg id={pet} stage={stage} sleeping={sleeping} size={46} /> : inv.eggs.length ? <img src={eggUri(PET_BY_ID[inv.eggs[0].pet].rarity, inv.eggs[0].progress)} width="46" height="46" alt="" /> : <span className="tile-emoji">🐾</span>}
         <span className="tile-text">
           <strong>{pet ? t(`pet_${pet}`) : t('tile_choose')}</strong>
           <small>{pet ? (sleeping ? `😴 ${t('tile_sleep')}` : t(STAGE_KEYS[stage])) : t('tile_buddy')}</small>
         </span>
         {!!inv.newHatch.length && <i className="tile-dot" />}
-      </button>
+      </button>}
       <button className="home-tile box-tile" onClick={onTreasure}>
         <span className="tile-emoji">🎁</span>
         <span className="tile-text"><strong>{t('tile_box')}</strong><small>{inv.boxes} · 🪙 {inv.coins}</small></span>
@@ -57,9 +58,69 @@ export function HomeTiles({ inv, today, onBuddy, onTreasure }) {
   );
 }
 
+// ---------- Profile button (home top bar): the buddy's face, opens My Profile ----------
+export function ProfileButton({ inv, today, onClick }) {
+  const pet = inv.activePet;
+  if (!pet && !inv.eggs.length) return null; // not chosen yet: the glowing home tile asks for it
+  const stage = pet ? petStage(inv.pets[pet].xp) : 0;
+  return (
+    <button className="round-btn profile-btn" onClick={onClick} aria-label={t('profile_title')}>
+      {pet
+        ? <PetImg id={pet} stage={stage} sleeping={isAsleep(inv, today)} size={34} />
+        : <img src={eggUri(PET_BY_ID[inv.eggs[0].pet].rarity, inv.eggs[0].progress)} width="30" height="30" alt="" />}
+      {!!inv.newHatch.length && <i className="tile-dot" />}
+    </button>
+  );
+}
+
+// ---------- Buddy follows your taps: pops up by the finger, hops, disappears ----------
+const FOLLOW_MS = 1150;
+export function PetCompanion({ inv, today }) {
+  const [pops, setPops] = useState([]);
+  const last = useRef(0);
+  const seq = useRef(0);
+  const timers = useRef([]);
+  const pet = inv.activePet;
+  const stage = pet ? petStage(inv.pets[pet].xp) : 0;
+  const sleeping = isAsleep(inv, today);
+  useEffect(() => {
+    const onDown = (e) => {
+      const el = e.target && e.target.closest ? e.target.closest('button, a, [role="button"], [role="radio"], .square') : null;
+      if (!el || el.disabled) return;
+      const now = Date.now();
+      if (now - last.current < 400) return; // fast taps (or double taps) show it once
+      last.current = now;
+      const w = window.innerWidth, h = window.innerHeight;
+      const x = Math.min(w - 36, Math.max(36, e.clientX));
+      const y = e.clientY > 120 ? e.clientY - 62 : Math.min(h - 40, e.clientY + 62); // above the finger, below it near the top
+      const id = ++seq.current;
+      setPops((p) => [...p.slice(-1), { id, x, y, flip: x > w / 2 }]);
+      timers.current.push(setTimeout(() => setPops((p) => p.filter((q) => q.id !== id)), FOLLOW_MS));
+    };
+    document.addEventListener('pointerdown', onDown, true);
+    return () => {
+      document.removeEventListener('pointerdown', onDown, true);
+      timers.current.forEach(clearTimeout);
+      timers.current = [];
+    };
+  }, []);
+  if (!pet) return null;
+  return (
+    <div className="pet-follow" aria-hidden="true">
+      {pops.map((p) => (
+        <span key={p.id} className={`pf ${p.flip ? 'flip' : ''} ${sleeping ? 'sleepy' : ''}`} style={{ left: p.x, top: p.y }}>
+          <img src={petUri(pet, stage, sleeping)} width="58" height="58" alt="" draggable="false" />
+          {sleeping && <b>💤</b>}
+        </span>
+      ))}
+    </div>
+  );
+}
+
 // ---------- My Immunity Buddy ----------
 export function BuddyScreen({ inv, today, onInv, onBack, onDaily, dailyDone, reduceMotion }) {
   const [dance, setDance] = useState(0);
+  const [pick, setPick] = useState(null); // starter being looked at, before it is confirmed
   const [bubble, setBubble] = useState(null);
   const tipRef = useRef(Math.floor(Math.random() * TIPS));
   const timer = useRef(null);
@@ -92,28 +153,43 @@ export function BuddyScreen({ inv, today, onInv, onBack, onDaily, dailyDone, red
 
   if (!hasAny) {
     return (
-      <Screen title={t('starter_title')} subtitle={t('starter_sub')} onBack={onBack}>
-        <div className="cards">
+      <Screen
+        title={t('starter_title')}
+        subtitle={t('starter_sub')}
+        onBack={onBack}
+        footer={
+          <button className="btn primary big" disabled={!pick} onClick={() => { if (!pick) return; onInv(chooseStarter(inv, pick, today)); haptic.correct(); }}>
+            {pick ? t('starter_pick_name', { name: t(`pet_${pick}`) }) : t('starter_tap')}
+          </button>
+        }
+      >
+        <div className="starter-grid" role="radiogroup" aria-label={t('starter_title')}>
           {STARTER_PETS.map((id) => {
             const p = PET_BY_ID[id];
+            const on = pick === id;
             return (
-              <section key={id} className="card starter-card">
-                <PetImg id={id} stage={0} size={96} />
-                <div className="starter-body">
-                  <strong>{t(`pet_${id}`)}</strong>
-                  <PowerList powers={p.powers} />
-                  <button className="btn primary" onClick={() => { onInv(chooseStarter(inv, id, today)); petSound(p.sound); haptic.correct(); }}>{t('starter_pick')}</button>
-                </div>
-              </section>
+              <button
+                key={id}
+                role="radio"
+                aria-checked={on}
+                className={`starter-tile ${on ? 'on' : ''}`}
+                onClick={() => { setPick(id); petSound(p.sound); haptic.tap(); }}
+              >
+                {on && <span className="starter-check">✓</span>}
+                <PetImg id={id} stage={0} size={96} className={on ? 'idle' : ''} />
+                <strong>{t(`pet_${id}`)}</strong>
+                <small>{p.powers.map((pw) => `${POWER_ICON[pw]} ${t(`pw_${pw}`)}`).join(' · ')}</small>
+              </button>
             );
           })}
         </div>
+        {pick && <PowerList powers={PET_BY_ID[pick].powers} />}
       </Screen>
     );
   }
 
   return (
-    <Screen title={t('buddy_title')} subtitle={t('buddy_sub')} onBack={onBack}>
+    <Screen title={t('profile_title')} subtitle={t('buddy_sub')} onBack={onBack}>
       {pet ? (
         <section className={`card buddy-hero stage-${stage}`}>
           <button className="buddy-stage" onClick={tap} aria-label={t('tap_hint')}>
@@ -156,7 +232,8 @@ export function BuddyScreen({ inv, today, onInv, onBack, onDaily, dailyDone, red
       )}
 
       <section className="card">
-        <div className="label">{t('collection_title')} · {t('collection_count', { n: ownedPetCount(inv), total: TOTAL_PETS })}</div>
+        <div className="label">{t('change_buddy')} · {t('collection_count', { n: ownedPetCount(inv), total: TOTAL_PETS })}</div>
+        <small className="hint change-hint">{t('change_buddy_x')}</small>
         {PET_GROUPS.map((gr) => (
           <div key={gr} className="pet-group">
             <small className="group-label">{t(`pg_${gr}`)}</small>
@@ -358,6 +435,63 @@ export function TreasureScreen({ inv, onInv, prefs, setPrefs, onBack, reduceMoti
         />
       )}
     </Screen>
+  );
+}
+
+// ---------- Win party: the buddy dances when player 1 wins ----------
+const SPARKS = Array.from({ length: 14 }, (_, i) => ({ a: (i / 14) * 360, d: 70 + (i % 3) * 18, delay: (i % 7) * 0.12 }));
+
+export function WinParty({ pet, stage = 0, avatar, color, acc, title, sound = true }) {
+  useEffect(() => {
+    const p = PET_BY_ID[pet];
+    if (!p || !sound) return undefined;
+    petSound(p.sound);
+    const a = setTimeout(() => petSound(p.sound), 1100);
+    const b = setTimeout(() => petSound(p.sound), 2400);
+    return () => { clearTimeout(a); clearTimeout(b); };
+  }, [pet, sound]);
+  if (!PET_BY_ID[pet]) return null;
+  return (
+    <div className="win-party" aria-hidden="true">
+      <div className="party-glow" />
+      <div className="party-sparks">
+        {SPARKS.map((s, i) => (
+          <i key={i} style={{ '--a': `${s.a}deg`, '--d': `${s.d}px`, animationDelay: `${s.delay}s` }}>{i % 3 === 0 ? '✨' : i % 3 === 1 ? '⭐' : '🌸'}</i>
+        ))}
+      </div>
+      <div className="party-stage">
+        {avatar && <span className="party-av"><Avatar id={avatar} color={color} size={78} acc={acc} /></span>}
+        <span className="party-pet"><PetImg id={pet} stage={stage} size={140} /></span>
+      </div>
+      {title && <div className="party-title">{title}</div>}
+    </div>
+  );
+}
+
+// Player 1 did not win: the buddy is happy for the winner (calm, no dancing) and cheers player 1 up.
+export function BuddyComfort({ pet, stage = 0, line }) {
+  if (!PET_BY_ID[pet]) return null;
+  return (
+    <div className="buddy-comfort">
+      <span className="comfort-pet"><PetImg id={pet} stage={stage} size={92} /></span>
+      <span className="comfort-bubble">{line}</span>
+    </div>
+  );
+}
+// Flowers, petals and sparkles falling over the whole screen.
+const RAIN = ['🌸', '🌼', '🌺', '✨', '🎉', '🌷', '⭐', '🎊'];
+export function FlowerRain({ count = 34 }) {
+  const drops = useMemo(() => Array.from({ length: count }, (_, i) => ({
+    left: `${(i * 37) % 100}%`,
+    e: RAIN[i % RAIN.length],
+    dur: `${3.2 + ((i * 13) % 20) / 10}s`,
+    delay: `${((i * 7) % 25) / 10}s`,
+    size: `${1.1 + ((i * 11) % 9) / 10}rem`
+  })), [count]);
+  return (
+    <div className="flower-rain" aria-hidden="true">
+      {drops.map((d, i) => <i key={i} style={{ left: d.left, animationDuration: d.dur, animationDelay: d.delay, fontSize: d.size }}>{d.e}</i>)}
+    </div>
   );
 }
 

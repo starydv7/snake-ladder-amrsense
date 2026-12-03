@@ -8,7 +8,7 @@ const ORBS = [
   { e: '💉', l: '4%', t: '40%', s: 0.9, d: '2s' }
 ];
 
-export default function GameHome({ saved, onPlay, onQuick, onResume, onDiscard, daily, dailyDone, onDaily, cardsCount, cardsTotal, onCards, onSettings, onExitApp, tiles }) {
+export default function GameHome({ saved, onPlay, onQuick, onResume, onDiscard, daily, dailyDone, onDaily, cardsCount, cardsTotal, onCards, onSettings, onExitApp, tiles, profile }) {
   return (
     <div className={`screen home ${saved ? 'has-saved' : ''}`}>
       <div className="aurora" aria-hidden="true"><span /><span /><span /></div>
@@ -24,6 +24,7 @@ export default function GameHome({ saved, onPlay, onQuick, onResume, onDiscard, 
       <div className="home-nav">
         {onExitApp && <button className="round-btn exit-app" onClick={onExitApp} aria-label="AMRsense">‹</button>}
         <button className="nav-pill" onClick={onCards}>🃏 {t('nav_cards')} <b>{t('cards_count', { n: cardsCount, total: cardsTotal })}</b></button>
+        {profile}
         <button className="round-btn" onClick={onSettings} aria-label={t('nav_settings')}>⚙️</button>
       </div>
 

@@ -148,6 +148,16 @@ export default {
   starter_title: 'Choose your first buddy',
   starter_sub: 'It is free. More buddies hatch from Mystery Box eggs.',
   starter_pick: 'Choose',
+  comfort_lose: "Don't worry, {name}! We'll win next time 💪",
+  comfort_well: 'Well played, {name}! Next time we win 💪',
+  comfort_res: "{winner} won this time. Don't worry, {name}, we'll win next time! 💪",
+  profile_title: 'My Profile',
+  change_buddy: 'Change buddy',
+  change_buddy_x: 'Tap any buddy you own to make it your buddy. New ones hatch from Mystery Box eggs.',
+  as_petfollow: 'Buddy follows my taps',
+  as_petfollow_x: 'Your buddy pops up wherever you tap',
+  starter_pick_name: 'Choose {name}',
+  starter_tap: 'Tap an animal to pick it',
   stage_0: 'Baby',
   stage_1: 'Young',
   stage_2: 'Strong',
@@ -327,5 +337,7 @@ export default {
   rw_fed: '😋 {name} ate food from this game!',
   rw_bonus: 'bonus +{n} growth',
   resume_discard_q: 'Delete the saved game? This cannot be undone.',
-  feed_rules: 'Food: today\'s question, a right answer in a game, a win (+2 growth) or 100+ points (+3 growth)'
+  feed_rules: 'Food: today\'s question, a right answer in a game, a win (+2 growth) or 100+ points (+3 growth)',
+  win_party: '🎉 You won! {name} is dancing with you!',
+  win_party_res: '🏆 {name} is the champion! {pet} is still dancing!'
 };

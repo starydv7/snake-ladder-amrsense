@@ -517,7 +517,7 @@ export default function GameBoard({ initial, onGameOver, onExit, prefs, setPrefs
       {showEvent && g.pending.kind === 'snake' && <SnakeAlert pend={g.pending} {...evProps} />}
       {showEvent && g.pending.kind === 'ladder' && <LadderReward pend={g.pending} {...evProps} />}
       {showEvent && g.pending.kind === 'shielded' && <ShieldSaved pend={g.pending} {...evProps} />}
-      {showEvent && g.pending.kind === 'finish' && <FinishModal pend={g.pending} {...evProps} />}
+      {showEvent && g.pending.kind === 'finish' && <FinishModal pend={g.pending} {...evProps} buddy={g.players[0]} />}
       {showEvent && g.pending.kind === 'boss' && <BossBite pend={g.pending} {...evProps} />}
       {showEvent && g.pending.kind === 'bossBlocked' && <BossBlocked pend={g.pending} {...evProps} />}
 

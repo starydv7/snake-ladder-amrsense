@@ -13,7 +13,7 @@ import {
   loadPrefs, savePrefs, loadCards, saveCards, loadDaily, saveDaily, loadCamp, saveCamp, loadInventory, saveInventory
 } from './services/GameStorage.js';
 import { sanitizeInventory, emptyInventory, rewardGame, rewardDaily, consumeBoost, ownerExtras } from './engine/economy.js';
-import { BuddyScreen, TreasureScreen, HomeTiles, RewardsCard } from './screens/BuddyScreens.jsx';
+import { BuddyScreen, TreasureScreen, HomeTiles, RewardsCard, WinParty, FlowerRain, PetCompanion, ProfileButton, BuddyComfort } from './screens/BuddyScreens.jsx';
 import { petStage } from './data/pets.js';
 import { setSoundEnabled, setMusicEnabled } from './services/sound.js';
 import { setHapticsEnabled } from './services/haptics.js';
@@ -37,7 +37,7 @@ const setupPlayers = () => {
 // App-level preferences. Language starts empty so the user picks it on first launch.
 const DEFAULT_PREFS = {
   language: null, sound: true, music: true, haptics: true, readAloud: false, shakeToRoll: false,
-  textSize: 'normal', shapes: false, reduceMotion: false, diceSkin: 'gold', boardTheme: 'classic', tutorialDone: false, goldDice: true
+  textSize: 'normal', shapes: false, reduceMotion: false, diceSkin: 'gold', boardTheme: 'classic', tutorialDone: false, goldDice: true, petFollow: true
 };
 
 // Builds the player list exactly from what the user chose. Nothing is assigned automatically
@@ -349,6 +349,7 @@ export default function App() {
             cardsTotal={CARD_IDS.length}
             onCards={() => setScreen('cards')}
             onSettings={() => setScreen('appsettings')}
+            profile={<ProfileButton inv={inv} today={todayKey()} onClick={() => setScreen('buddy')} />}
             onExitApp={embedded ? exitToApp : null}
             tiles={<HomeTiles inv={inv} today={todayKey()} onBuddy={() => setScreen('buddy')} onTreasure={() => { setTreasureReturn('home'); setScreen('treasure'); }} />}
           />
@@ -455,7 +456,37 @@ export default function App() {
           onNextLevel={nextLevel}
           onHome={() => { setSaved(null); setScreen('home'); }}
           onNotice={showNotice}
-          extra={<RewardsCard summary={gameRewards} onOpenBox={() => { setTreasureReturn('results'); setScreen('treasure'); }} />}
+          extra={(
+            <>
+              {/* Player 1 won with a buddy: the party continues on the results screen. */}
+              {results[0]?.id === 'p1' && !results[0]?.isBot && game.players[0]?.pet && (
+                <>
+                  <FlowerRain count={30} />
+                  <section className="card party-card">
+                    <WinParty
+                      pet={game.players[0].pet}
+                      stage={game.players[0].petStage || 0}
+                      avatar={game.players[0].avatar}
+                      color={game.players[0].color}
+                      acc={game.players[0].acc}
+                      sound={false}
+                    />
+                  </section>
+                </>
+              )}
+              {/* Someone else won: player 1's buddy cheers them up. */}
+              {results[0] && results[0].id !== 'p1' && game.players[0] && !game.players[0].isBot && game.players[0].pet && (
+                <section className="card party-card">
+                  <BuddyComfort
+                    pet={game.players[0].pet}
+                    stage={game.players[0].petStage || 0}
+                    line={t('comfort_res', { winner: results[0].name, name: game.players[0].name })}
+                  />
+                </section>
+              )}
+              <RewardsCard summary={gameRewards} onOpenBox={() => { setTreasureReturn('results'); setScreen('treasure'); }} />
+            </>
+          )}
         />
       );
       break;
@@ -466,6 +497,10 @@ export default function App() {
   return (
     <>
       {view}
+      {/* The buddy pops up next to every tap (not on its own profile screen, where it is already big). */}
+      {inv.activePet && prefs.petFollow && !prefs.reduceMotion && screen !== 'buddy' && (
+        <PetCompanion inv={inv} today={todayKey()} />
+      )}
       {notice && <div className="app-notice">{notice}</div>}
     </>
   );
