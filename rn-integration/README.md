@@ -12,6 +12,7 @@ offline inside a WebView. All of its code, fonts and artwork are in one file,
 | `AmrGameScreen.tsx` | Full-screen game. Register it in your navigator. |
 | `PlayAmrGameButton.tsx` | Ready-made "Play" button that opens the game. |
 | `amrGameBridge.ts` | Native work for the game: saving (AsyncStorage), vibration, read aloud (react-native-tts), share (react-native-share), close. |
+| `amrGameResults.ts` | Game results (userId, points, won): saved in SQLite first, then synced to the server automatically. |
 | `amrGameHtml.ts` | GENERATED. The whole game as one HTML string (about 1.4 MB). Do not edit. |
 | `index.ts` | Exports. |
 
@@ -19,13 +20,13 @@ offline inside a WebView. All of its code, fonts and artwork are in one file,
 
 Copy `rn-integration/src/amrGame` into the app, for example to `src/amrGame`.
 
-## 2. Install two libraries
+## 2. Install four libraries
 
 The app already has `react-native-tts`, `@react-native-async-storage/async-storage`,
 `react-native-safe-area-context` and React Navigation. Add:
 
 ```sh
-npm install react-native-webview@13.12.5 react-native-share@12.0.9
+npm install react-native-webview@13.12.5 react-native-share@12.0.9 @op-engineering/op-sqlite@11.2.9 @react-native-community/netinfo@11.4.1
 cd ios && pod install && cd ..
 ```
 
@@ -81,7 +82,7 @@ accident. The game has its own close button (‹) on its home screen.
 ```tsx
 import { PlayAmrGameButton } from './src/amrGame';
 
-<PlayAmrGameButton language={appLanguage} playerName={user?.firstName} />
+<PlayAmrGameButton language={appLanguage} playerName={user?.firstName} userId={user?.id} />
 ```
 
 Or use your own button:
@@ -94,6 +95,27 @@ navigation.navigate('AmrGame', { language: 'hi', playerName: 'Asha' });
 |---|---|---|
 | `language` | `'en'`, `'hi'`, `'kn'` | The game opens in this language. If left out, the game asks the player the first time. |
 | `playerName` | string (max 15 characters are used) | Player 1's name is filled in. The player can still change it. |
+| `userId` | string | Logged-in user. Each finished game's points and win are saved for this user and synced. |
+
+## 6. Start result sync after login
+
+```tsx
+import { startAmrGameSync } from './src/amrGame';
+
+useEffect(() => {
+  if (!user) return;
+  return startAmrGameSync({
+    baseUrl: API_URL,
+    path: '/api/v1/snl/results',
+    getToken: () => auth.getAccessToken(),
+    getUserId: () => user.id,
+  }); // the returned function stops sync (on logout)
+}, [user]);
+```
+
+Each finished game sends `POST {baseUrl}{path}` with `Authorization: Bearer <token>` and
+`{"userId","clientGameId","points","won"}`. Offline: results wait in SQLite and are sent
+when the network or the app comes back. 2xx and 409 count as done.
 
 ## How it behaves
 
