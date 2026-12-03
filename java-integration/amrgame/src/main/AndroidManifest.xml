@@ -25,7 +25,7 @@
 
         <!-- Shares the game's result card image with WhatsApp etc. -->
         <provider
-            android:name="androidx.core.content.FileProvider"
+            android:name="org.amrsense.amrgame.AmrGameFileProvider"
             android:authorities="${applicationId}.amrgame.fileprovider"
             android:exported="false"
             android:grantUriPermissions="true">

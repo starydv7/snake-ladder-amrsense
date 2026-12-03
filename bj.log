@@ -8,9 +8,9 @@ transforming...
 rendering chunks...
 [plugin vite:singlefile] 
 
-[plugin vite:singlefile] Inlining: index-adx2G6A1.js
-[plugin vite:singlefile] Inlining: style-N-hQMy7B.css
+[plugin vite:singlefile] Inlining: index-nfGmcXgL.js
+[plugin vite:singlefile] Inlining: style-C1gkaKWM.css
 computing gzip size...
-[2mdist-rn/[22m[32mindex.html  [39m[1m[2m1,355.01 kB[22m[1m[22m[2m │ gzip: 771.85 kB[22m
-[32m✓ built in 6.51s[39m
+[2mdist-rn/[22m[32mindex.html  [39m[1m[2m1,362.97 kB[22m[1m[22m[2m │ gzip: 774.36 kB[22m
+[32m✓ built in 1.77s[39m
 Wrote java-integration\amrgame\src\main\assets\amrgame\index.html (1.45 MB)

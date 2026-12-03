@@ -91,6 +91,7 @@ export function AppSettings({ prefs, setPrefs, completed, ownedDice = [], onLang
       </section>
       <Toggle title={t('as_shapes')} sub={t('as_shapes_x')} on={prefs.shapes} onChange={set('shapes')} />
       <Toggle title={t('as_motion')} sub={t('as_motion_x')} on={prefs.reduceMotion} onChange={set('reduceMotion')} />
+      <Toggle title={t('as_petfollow')} sub={t('as_petfollow_x')} on={prefs.petFollow !== false} onChange={set('petFollow')} />
 
       <section className="card setting">
         <div className="label">{t('as_style')} · {t('as_dice')}</div>

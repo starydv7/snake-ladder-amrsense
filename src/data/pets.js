@@ -9,7 +9,7 @@ export const PET_STAGES = [0, 15, 50, 120];
 export const STAGE_KEYS = ['stage_0', 'stage_1', 'stage_2', 'stage_3'];
 
 // Free first buddy: the player picks one of these.
-export const STARTER_PETS = ['cat', 'dog', 'parrot'];
+export const STARTER_PETS = ['cat', 'dog', 'cow', 'parrot', 'rabbit', 'hen'];
 
 // Words shown in the speech bubble (same in every language).
 export const SOUND_WORD = {

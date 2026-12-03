@@ -1,2 +1,2 @@
-[24776:33292:1202/142559.423:ERROR:chrome\browser\task_manager\providers\fallback_task_provider.cc:126] Every renderer should have at least one task provided by a primary task provider. If a "Renderer" fallback task is shown, it is a bug. If you have repro steps, please file a new bug and tag it as a dependency of crbug.com/40528867.
-249568 bytes written to file C:\snake-ladder-amrsense\scripts\p_dbg_settings.png
+[40388:31796:1203/122044.327:ERROR:chrome\browser\task_manager\providers\fallback_task_provider.cc:126] Every renderer should have at least one task provided by a primary task provider. If a "Renderer" fallback task is shown, it is a bug. If you have repro steps, please file a new bug and tag it as a dependency of crbug.com/40528867.
+178528 bytes written to file C:\snake-ladder-amrsense\scripts\p_lose.png

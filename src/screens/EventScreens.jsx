@@ -5,7 +5,7 @@ import { correctIndex } from '../engine/GameEngine.js';
 import { lessonText } from '../data/board.js';
 import { COMBO_POINTS } from '../data/levels.js';
 import { POWER_ICON } from '../data/pets.js';
-import { WinParty, FlowerRain } from './BuddyScreens.jsx';
+import { WinParty, BuddyComfort, FlowerRain } from './BuddyScreens.jsx';
 import { speak, stopSpeaking } from '../services/speech.js';
 import { t, getLang } from '../i18n/index.js';
 
@@ -176,12 +176,16 @@ export function ShieldSaved({ pend, player, canContinue, onContinue, readAloud, 
   );
 }
 
-export function FinishModal({ pend, player, canContinue, onContinue, readAloud }) {
+export function FinishModal({ pend, player, canContinue, onContinue, readAloud, buddy }) {
   const medal = ['🥇', '🥈', '🥉'][pend.rank - 1] || '🏁';
   const readText = `${t('finish_title', { name: player.name })} ${t('finish_text', { rank: pend.rank, bonus: pend.bonus })}`;
   useAutoRead(readText, readAloud);
-  // Player 1 won with a buddy: the buddy dances with them, flowers and sparkles fall.
-  const party = pend.rank === 1 && player.pet;
+  // Player 1's buddy (only player 1 has one).
+  const mine = buddy && !buddy.isBot && buddy.pet ? buddy : null;
+  // Player 1 won: only the buddy dances, flowers and sparkles fall.
+  const party = !!mine && pend.rank === 1 && player.id === mine.id;
+  // Someone else won first, or player 1 finished later: the buddy is happy for them and cheers player 1 up.
+  const comfort = !!mine && !party && (player.id === mine.id || pend.rank === 1);
   return (
     <>
       <div className="fireworks-layer" aria-hidden="true">
@@ -192,11 +196,18 @@ export function FinishModal({ pend, player, canContinue, onContinue, readAloud }
       {party && <FlowerRain count={40} />}
       <Sheet tone="ladder">
         {party ? (
-          <WinParty pet={player.pet} stage={player.petStage || 0} avatar={player.avatar} color={player.color} acc={player.acc} title={t('win_party', { name: t(`pet_${player.pet}`) })} />
+          <WinParty pet={player.pet} stage={player.petStage || 0} avatar={player.avatar} color={player.color} acc={player.acc} />
         ) : <div className="event-art">
           <Avatar id={player.avatar} color={player.color} size={104} acc={player.acc} className={`winner-av ${player.dance ? `dance-${player.dance}` : ''}`} />
           <span className="event-icon good">{medal}</span>
         </div>}
+        {comfort && (
+          <BuddyComfort
+            pet={mine.pet}
+            stage={mine.petStage || 0}
+            line={player.id === mine.id ? t('comfort_well', { name: mine.name }) : t('comfort_lose', { name: mine.name })}
+          />
+        )}
         <h2>{t('finish_title', { name: player.name })}</h2>
         <p>{t('finish_text', { rank: pend.rank, bonus: pend.bonus })}</p>
         {canContinue && <button className="btn primary big" onClick={onContinue}>{t('continue')}</button>}
